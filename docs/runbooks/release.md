@@ -93,6 +93,10 @@ keystore 与密码另存一份到密码管理器。
 - split APK 的实际 versionCode = ABI 编号 × 1000 + n（arm32=1、arm64=2、x86_64=4）。
 - 暂不引入 rc / beta；需要时先补 tag 规则再使用。
 - 现有历史 tag 已清空（2026-11-25 核对远端为空）；正式发布从 `v1.0.0` 起。
+- 启用了 immutable releases 后，曾绑定过 release 的 tag 名会被永久占用，即使
+  release 与 tag 已删除也无法重建（`GH013: Cannot create ref due to creations
+  being restricted`，与 ruleset 无关）。遇到时直接换新版本号（如 `v1.1.0` 被占用
+  时改用 `v1.2.0`），同步改 `pubspec.yaml` 的 `+n`，不要尝试禁用 ruleset。
 
 本地可预检（任意脚本可先跑）：
 

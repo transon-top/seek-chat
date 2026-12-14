@@ -19,6 +19,10 @@ A Flutter DeepSeek chat client for Android. v1 uses the fixed model
 | --- | --- |
 | ![Session drawer](screenshots/sessions.png) | ![Settings](screenshots/settings.png) |
 
+| Skills settings | Skills menu |
+| --- | --- |
+| ![Skills settings](screenshots/skills-settings.png) | ![Skills menu in the composer](screenshots/skills-menu.png) |
+
 ## Features
 
 - **Chat**: streaming replies, stop, regenerate, edit prompt, continue, branch
@@ -29,17 +33,20 @@ A Flutter DeepSeek chat client for Android. v1 uses the fixed model
   badges, source drawer
 - **Input**: photo and file attachments (images, PDF, Word, PPT and more, per an
   extension allowlist), draft attachments, upload status
+- **Skills**: local skill library under Settings → Personalization; type `/` in
+  the composer to filter and insert skills, with highlighted tokens and saved
+  request snapshots
 - **Voice**: hold-to-talk input, read replies aloud, voice selection
 - **Session drawer**: time groups, search, pin, rename, multi-select batch pin
   and delete
-- **Settings**: theme, font size, language (中文 / English), location, voice,
-  API key
+- **Settings**: personalization (skills), theme, font size, language (中文 /
+  English), location, voice, API key
 - **Data**: API key stored only in secure storage; local drift/SQLite
   persistence; ZIP import/export of chat history
 
 ## Requirements
 
-- Flutter 3.50.1 (matches the release workflow)
+- Flutter 3.50.2 (matches the release workflow)
 - Dart SDK `^3.14.0`
 
 ## Getting started
@@ -50,8 +57,9 @@ flutter run
 ```
 
 Open Settings and enter your API key. Debug builds seed Markdown and history
-samples; `--dart-define=SEEK_CHAT_STRESS_SEED=true` additionally seeds 1000
-sessions for stress testing. To seed the English demo data shown above, run
+samples plus ten skills for the `/` menu;
+`--dart-define=SEEK_CHAT_STRESS_SEED=true` additionally seeds 1000 sessions for
+stress testing. To seed the English demo data shown above, run
 `flutter run --dart-define=SEEK_CHAT_SCREENSHOT_SEED=true` on a fresh install.
 
 ## Development
@@ -83,7 +91,7 @@ Push a `v*` tag on `main` to trigger GitHub Actions: version check, signed
 build, draft Release. Local pre-check:
 
 ```bash
-./tool/ci/check_release_version.sh v1.1.0
+./tool/ci/check_release_version.sh v1.2.1
 ```
 
 ## Local checks and hooks
