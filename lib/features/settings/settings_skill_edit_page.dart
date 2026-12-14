@@ -56,34 +56,42 @@ class _SkillEditSettingsPageState extends ConsumerState<SkillEditSettingsPage> {
     super.dispose();
   }
 
-  String? _nameError(AppLocalizations l10n, List<Skill> skills) {
-    if (_name.text.trim().isEmpty) return null;
-    return switch (skillNameIssue(
-      _name.text,
-      existing: skills,
-      editingId: widget.skillId,
-    )) {
-      null => null,
-      SkillNameIssue.empty => null,
-      SkillNameIssue.tooLong => l10n.skillNameTooLong(skillNameMaxLength),
-      SkillNameIssue.invalid => l10n.skillNameInvalid,
-      SkillNameIssue.reserved => l10n.skillNameReserved,
-      SkillNameIssue.duplicate => l10n.skillNameDuplicate,
-    };
+  SkillNameIssue? _nameIssue(List<Skill> skills) => skillNameIssue(
+    _name.text,
+    existing: skills,
+    editingId: widget.skillId,
+  );
+
+  bool _canSave(List<Skill> skills) =>
+      _nameIssue(skills) == null &&
+      skillDescriptionValid(_description.text) &&
+      skillInstructionValid(_instruction.text);
+
+  String _nameError(AppLocalizations l10n, List<Skill> skills) =>
+      switch (_nameIssue(skills)) {
+        null => '',
+        SkillNameIssue.empty => l10n.skillNameEmpty,
+        SkillNameIssue.tooLong => l10n.skillNameTooLong(skillNameMaxLength),
+        SkillNameIssue.invalid => l10n.skillNameInvalid,
+        SkillNameIssue.reserved => l10n.skillNameReserved,
+        SkillNameIssue.duplicate => l10n.skillNameDuplicate,
+      };
+
+  String _fieldError(
+    TextEditingController controller,
+    int maxLength,
+    String emptyMessage,
+    String Function(int) tooLong,
+  ) {
+    final value = controller.text.trim();
+    if (value.isEmpty) return emptyMessage;
+    if (value.length > maxLength) return tooLong(maxLength);
+    return '';
   }
 
   Future<void> _save() async {
     final skills = ref.read(skillsProvider);
-    final valid =
-        skillNameIssue(
-              _name.text,
-              existing: skills,
-              editingId: widget.skillId,
-            ) ==
-            null &&
-        skillDescriptionValid(_description.text) &&
-        skillInstructionValid(_instruction.text);
-    if (!valid) return;
+    if (!_canSave(skills)) return;
     final notifier = ref.read(skillsProvider.notifier);
     final existing = _existing;
     if (existing == null) {
@@ -128,16 +136,6 @@ class _SkillEditSettingsPageState extends ConsumerState<SkillEditSettingsPage> {
     final palette = SettingsPalette.of(context);
     final skills = ref.watch(skillsProvider);
     final editing = widget.skillId != null;
-    String? fieldError(
-      TextEditingController controller,
-      int maxLength,
-      String Function(int) tooLong,
-    ) {
-      final value = controller.text.trim();
-      if (value.isEmpty || value.length <= maxLength) return null;
-      return tooLong(maxLength);
-    }
-
     return SettingsScaffold(
       title: editing ? l10n.skillsEditTitle : l10n.skillsNewTitle,
       body: SingleChildScrollView(
@@ -154,25 +152,19 @@ class _SkillEditSettingsPageState extends ConsumerState<SkillEditSettingsPage> {
               animation: Listenable.merge([_name, _description, _instruction]),
               builder: (context, _) {
                 final nameError = _nameError(l10n, skills);
-                final descriptionError = fieldError(
+                final descriptionError = _fieldError(
                   _description,
                   skillDescriptionMaxLength,
+                  l10n.skillDescriptionEmpty,
                   l10n.skillDescriptionTooLong,
                 );
-                final instructionError = fieldError(
+                final instructionError = _fieldError(
                   _instruction,
                   skillInstructionMaxLength,
+                  l10n.skillInstructionEmpty,
                   l10n.skillInstructionTooLong,
                 );
-                final canSave =
-                    skillNameIssue(
-                          _name.text,
-                          existing: skills,
-                          editingId: widget.skillId,
-                        ) ==
-                        null &&
-                    skillDescriptionValid(_description.text) &&
-                    skillInstructionValid(_instruction.text);
+                final canSave = _canSave(skills);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -188,7 +180,7 @@ class _SkillEditSettingsPageState extends ConsumerState<SkillEditSettingsPage> {
                           _Field(
                             label: l10n.skillName,
                             hint: l10n.skillNameHint,
-                            error: nameError,
+                            error: nameError.isEmpty ? null : nameError,
                             child: _InputBox(
                               child: ShadInput(
                                 key: const Key('skill-name-input'),
@@ -209,7 +201,9 @@ class _SkillEditSettingsPageState extends ConsumerState<SkillEditSettingsPage> {
                           const SizedBox(height: 16),
                           _Field(
                             label: l10n.skillDescriptionLabel,
-                            error: descriptionError,
+                            error: descriptionError.isEmpty
+                                ? null
+                                : descriptionError,
                             child: _InputBox(
                               child: ShadInput(
                                 key: const Key('skill-description-input'),
@@ -231,7 +225,9 @@ class _SkillEditSettingsPageState extends ConsumerState<SkillEditSettingsPage> {
                           _Field(
                             label: l10n.skillInstructionLabel,
                             hint: l10n.skillInstructionHint,
-                            error: instructionError,
+                            error: instructionError.isEmpty
+                                ? null
+                                : instructionError,
                             child: _InputBox(
                               child: ShadInput(
                                 key: const Key('skill-instruction-input'),

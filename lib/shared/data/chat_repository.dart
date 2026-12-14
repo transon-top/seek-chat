@@ -526,7 +526,6 @@ class ChatRepository {
     required bool thinking,
     required bool search,
     String? latestReminder,
-    String? skillSnapshot,
     bool prefix = true,
   }) async {
     final id = _newId();
@@ -549,7 +548,6 @@ class ChatRepository {
             thinking: Value(thinking),
             search: Value(search),
             latestReminder: Value(latestReminder),
-            skillSnapshot: Value(skillSnapshot),
             prefix: Value(prefix),
             status: const Value('pending'),
             blocks: const Value('[]'),
@@ -567,7 +565,6 @@ class ChatRepository {
         thinking: thinking,
         search: search,
         latestReminder: latestReminder,
-        skillSnapshot: skillSnapshot,
         prefix: prefix,
       );
     });
@@ -661,7 +658,6 @@ class ChatRepository {
     required bool thinking,
     required bool search,
     String? latestReminder,
-    String? skillSnapshot,
   }) async {
     late UserMessage user;
     late AssistantMessage reply;
@@ -723,7 +719,6 @@ class ChatRepository {
             thinking: Value(thinking),
             search: Value(search),
             latestReminder: Value(latestReminder),
-            skillSnapshot: Value(skillSnapshot),
             prefix: const Value(true),
             status: const Value('pending'),
             blocks: const Value('[]'),
@@ -748,7 +743,6 @@ class ChatRepository {
         thinking: thinking,
         search: search,
         latestReminder: latestReminder,
-        skillSnapshot: skillSnapshot,
       );
     });
 

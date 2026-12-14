@@ -833,9 +833,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get skillPreview => '在消息中显示为 /name';
-
-  @override
   String get skillDelete => '删除技能';
 
   @override
@@ -858,9 +855,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get skillMenuSettings => '管理技能';
-
-  @override
-  String skillMenuInsert(String name) {
-    return '插入技能 $name';
-  }
 }

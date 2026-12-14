@@ -1632,12 +1632,6 @@ abstract class AppLocalizations {
   /// **'Instruction must be at most {count} characters'**
   String skillInstructionTooLong(int count);
 
-  /// No description provided for @skillPreview.
-  ///
-  /// In en, this message translates to:
-  /// **'Shown in messages as /name'**
-  String get skillPreview;
-
   /// No description provided for @skillDelete.
   ///
   /// In en, this message translates to:
@@ -1685,12 +1679,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage skills'**
   String get skillMenuSettings;
-
-  /// No description provided for @skillMenuInsert.
-  ///
-  /// In en, this message translates to:
-  /// **'Insert skill {name}'**
-  String skillMenuInsert(String name);
 }
 
 class _AppLocalizationsDelegate

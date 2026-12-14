@@ -152,6 +152,9 @@ void main() {
   ) async {
     await seedSkills([seeded()]);
     await pumpSettings(tester, initialLocation: SettingsRoutes.skillNew);
+    expect(find.text('请输入技能名称'), findsOneWidget);
+    expect(find.text('请输入描述'), findsOneWidget);
+    expect(find.text('请输入指令'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('skill-name-input')),

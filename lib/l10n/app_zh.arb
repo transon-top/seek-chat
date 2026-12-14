@@ -371,7 +371,6 @@
       }
     }
   },
-  "skillPreview": "在消息中显示为 /name",
   "skillDelete": "删除技能",
   "skillDeleteTitle": "删除技能？",
   "skillDeleteBody": "删除后，已发送消息中的技能快照仍会保留。",
@@ -379,13 +378,5 @@
   "skillMenuEmpty": "还没有技能",
   "skillMenuNoMatch": "没有匹配的技能",
   "skillMenuCreate": "去创建",
-  "skillMenuSettings": "管理技能",
-  "skillMenuInsert": "插入技能 {name}",
-  "@skillMenuInsert": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  }
+  "skillMenuSettings": "管理技能"
 }

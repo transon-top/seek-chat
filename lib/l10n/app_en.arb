@@ -427,7 +427,6 @@
       }
     }
   },
-  "skillPreview": "Shown in messages as /name",
   "skillDelete": "Delete skill",
   "skillDeleteTitle": "Delete skill?",
   "skillDeleteBody": "Snapshots already saved with sent messages are kept.",
@@ -435,13 +434,5 @@
   "skillMenuEmpty": "No skills yet",
   "skillMenuNoMatch": "No matching skills",
   "skillMenuCreate": "Create",
-  "skillMenuSettings": "Manage skills",
-  "skillMenuInsert": "Insert skill {name}",
-  "@skillMenuInsert": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  }
+  "skillMenuSettings": "Manage skills"
 }

@@ -884,9 +884,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get skillPreview => 'Shown in messages as /name';
-
-  @override
   String get skillDelete => 'Delete skill';
 
   @override
@@ -910,9 +907,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skillMenuSettings => 'Manage skills';
-
-  @override
-  String skillMenuInsert(String name) {
-    return 'Insert skill $name';
-  }
 }

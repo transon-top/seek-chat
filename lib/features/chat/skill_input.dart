@@ -4,10 +4,6 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../shared/models/skill.dart';
 
-final RegExp _queryChar = RegExp(r'[a-z0-9-]');
-final RegExp _nameChar = RegExp(r'[A-Za-z0-9_-]');
-final RegExp _blockedBeforeSlash = RegExp(r'[A-Za-z0-9_/]');
-
 /// ZH
 /// 输入框光标处正在编辑的 `/query`；`slashOffset` 指向 `/`。
 ///
@@ -38,15 +34,17 @@ SkillQuery? skillQueryAt(TextEditingValue value) {
   final caret = value.selection.baseOffset;
   if (caret < 0 || caret > text.length) return null;
   var start = caret;
-  while (start > 0 && _queryChar.hasMatch(text[start - 1])) {
+  while (start > 0 && isSkillQueryChar(text.codeUnitAt(start - 1))) {
     start--;
   }
   if (start == 0 || text[start - 1] != '/') return null;
   final slash = start - 1;
-  if (slash > 0 && _blockedBeforeSlash.hasMatch(text[slash - 1])) {
+  if (slash > 0 && !canPrecedeSkillSlash(text.codeUnitAt(slash - 1))) {
     return null;
   }
-  if (caret < text.length && _nameChar.hasMatch(text[caret])) return null;
+  if (caret < text.length && isSkillBoundaryChar(text.codeUnitAt(caret))) {
+    return null;
+  }
   final prefix = text.substring(start, caret);
   if (prefix.length > skillNameMaxLength - 1) return null;
   return SkillQuery(prefix: prefix, slashOffset: slash, endOffset: caret);

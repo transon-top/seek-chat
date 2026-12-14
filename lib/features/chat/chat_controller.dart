@@ -346,7 +346,6 @@ class ChatController extends Notifier<ChatState> {
         model: ChatModel.deepseekFlash,
         thinking: thinking,
         search: search,
-        skillSnapshot: mergedSnapshot?.encode(),
       );
       final view = await _repository.loadConversation(sessionId);
       state = state.copyWith(messages: view.messages, versions: view.versions);

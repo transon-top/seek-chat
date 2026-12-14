@@ -213,6 +213,18 @@ void main() {
       expect(find.byKey(const Key('skill-menu')), findsNothing);
       expect(find.byKey(const Key('composer-input')), findsOneWidget);
 
+      // Esc 关闭后，继续输入同一查询不重开；清空后重新输入才会再次弹出。
+      composerController(tester).clear();
+      await tester.pump();
+      await tester.enterText(find.byKey(const Key('composer-input')), '/');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byKey(const Key('skill-menu')), findsNothing);
+      await tester.enterText(find.byKey(const Key('composer-input')), '/tr');
+      await tester.pump();
+      expect(find.byKey(const Key('skill-menu')), findsNothing);
+
       // 硬件键盘：清空后重新输入触发菜单，下键选第二项，回车插入。
       composerController(tester).clear();
       await tester.pump();

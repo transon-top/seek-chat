@@ -35,6 +35,42 @@ final RegExp skillTokenPattern = RegExp(
   r'(?<![A-Za-z0-9_/])/([a-z0-9][a-z0-9-]*)(?![A-Za-z0-9_/-])',
 );
 
+/// ZH
+/// `/` 前允许的字符：不是 `[A-Za-z0-9_/]`。
+///
+/// EN
+/// Characters allowed before `/`: anything but `[A-Za-z0-9_/]`.
+bool canPrecedeSkillSlash(int codeUnit) {
+  final c = codeUnit;
+  final digit = c >= 0x30 && c <= 0x39;
+  final upper = c >= 0x41 && c <= 0x5A;
+  final lower = c >= 0x61 && c <= 0x7A;
+  return !(digit || upper || lower || c == 0x5F || c == 0x2F);
+}
+
+/// ZH
+/// 查询 / 名称主体允许的字符：`[a-z0-9-]`。
+///
+/// EN
+/// Characters allowed in a query / name body: `[a-z0-9-]`.
+bool isSkillQueryChar(int codeUnit) =>
+    (codeUnit >= 0x30 && codeUnit <= 0x39) ||
+    (codeUnit >= 0x61 && codeUnit <= 0x7A) ||
+    codeUnit == 0x2D;
+
+/// ZH
+/// token 紧邻字符：`[A-Za-z0-9_-]`（出现即说明名称未在此结束）。
+///
+/// EN
+/// Characters adjacent to a token boundary: `[A-Za-z0-9_-]`.
+bool isSkillBoundaryChar(int codeUnit) {
+  final c = codeUnit;
+  final digit = c >= 0x30 && c <= 0x39;
+  final upper = c >= 0x41 && c <= 0x5A;
+  final lower = c >= 0x61 && c <= 0x7A;
+  return digit || upper || lower || c == 0x5F || c == 0x2D;
+}
+
 enum SkillNameIssue { empty, tooLong, invalid, reserved, duplicate }
 
 final class Skill {
@@ -99,7 +135,10 @@ final class Skill {
         updatedAt is! int) {
       return null;
     }
+    if (name != name.trim()) return null;
     if (skillNameIssue(name, existing: const []) != null) return null;
+    if (!skillDescriptionValid(description)) return null;
+    if (!skillInstructionValid(instruction)) return null;
     return Skill(
       id: id,
       name: name,

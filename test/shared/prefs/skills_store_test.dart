@@ -37,6 +37,9 @@ void main() {
           '{"id":"1","name":"ok","description":"d","instruction":"i","createdAt":1,"updatedAt":1},'
           '{"id":"2","name":"Bad","description":"d","instruction":"i","createdAt":1,"updatedAt":1},'
           '{"id":"3","name":"ok","description":"d2","instruction":"i2","createdAt":1,"updatedAt":1},'
+          '{"id":"4","name":"no-desc","description":"","instruction":"i","createdAt":1,"updatedAt":1},'
+          '{"id":"5","name":"no-inst","description":"d","instruction":"   ","createdAt":1,"updatedAt":1},'
+          '{"id":"6","name":" padded ","description":"d","instruction":"i","createdAt":1,"updatedAt":1},'
           '42'
           ']}',
     });

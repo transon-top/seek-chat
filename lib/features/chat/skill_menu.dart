@@ -208,6 +208,7 @@ class _SkillMenuItem extends StatelessWidget {
       button: true,
       selected: selected,
       label: '/${skill.name} ${skill.description}',
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         key: Key('skill-menu-item-${skill.name}'),

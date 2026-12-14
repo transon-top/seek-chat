@@ -108,6 +108,10 @@ class ChatPage extends ConsumerStatefulWidget {
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
 
+Set<String> _knownSkillNames(Iterable<Skill> skills) => {
+  for (final skill in skills) skill.name,
+};
+
 class _ChatPageState extends ConsumerState<ChatPage> {
   late final SkillTokenController _input;
   final FocusNode _inputFocus = FocusNode();
@@ -138,6 +142,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   bool _inputFocused = false;
   bool _inputHasQuery = false;
   bool _menuSuppressed = false;
+  int? _suppressedSlashOffset;
   int _menuSelectedIndex = 0;
   String? _lastMenuQueryKey;
 
@@ -154,7 +159,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     _options = ref.read(chatOptionsStoreProvider);
     _speech = ref.read(speechControllerProvider.notifier);
     _input = SkillTokenController(
-      knownNames: {for (final skill in ref.read(skillsProvider)) skill.name},
+      knownNames: _knownSkillNames(ref.read(skillsProvider)),
     );
     _input.addListener(_handleInputChanged);
     _thinking = _options.thinking;
@@ -347,11 +352,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   void _handleInputChanged() {
     var changed = false;
-    if (_menuSuppressed) {
+    final query = skillQueryAt(_input.value);
+    if (_menuSuppressed &&
+        (query == null || query.slashOffset != _suppressedSlashOffset)) {
       _menuSuppressed = false;
+      _suppressedSlashOffset = null;
       changed = true;
     }
-    final query = skillQueryAt(_input.value);
     final hasQuery = query != null;
     if (hasQuery != _inputHasQuery) {
       _inputHasQuery = hasQuery;
@@ -410,8 +417,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   void _dismissMenu() {
-    if (skillQueryAt(_input.value) == null) return;
-    setState(() => _menuSuppressed = true);
+    final query = skillQueryAt(_input.value);
+    if (query == null) return;
+    setState(() {
+      _menuSuppressed = true;
+      _suppressedSlashOffset = query.slashOffset;
+    });
   }
 
   Future<void> _openSettingsRoute(Future<void> Function()? open) async {
@@ -854,9 +865,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final messages = state.messages;
     final strings = AppLocalizations.of(context)!;
     final skills = ref.watch(skillsProvider);
-    final skillNames = {for (final skill in skills) skill.name};
+    final skillNames = _knownSkillNames(skills);
     ref.listen<List<Skill>>(skillsProvider, (previous, next) {
-      _input.updateKnownNames({for (final skill in next) skill.name});
+      _input.updateKnownNames(_knownSkillNames(next));
     });
     final menuOpen =
         _inputHasQuery &&
@@ -1043,7 +1054,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                       child: GestureDetector(
                                         behavior: HitTestBehavior.translucent,
                                         onTap: () {
-                                          if (_inputFocus.hasFocus) {
+                                          if (menuOpen &&
+                                              _inputFocus.hasFocus) {
                                             _inputFocus.unfocus();
                                           }
                                         },
