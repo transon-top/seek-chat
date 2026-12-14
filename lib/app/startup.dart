@@ -94,17 +94,15 @@ class StartupDeps {
 
   final Future<SharedPreferences> Function() loadPreferences;
   final AppDatabase Function() openDatabase;
-  final Future<void> Function(ChatRepository repository) resetInterruptedReplies;
+  final Future<void> Function(ChatRepository repository)
+  resetInterruptedReplies;
   final Future<void> Function(
     AppDatabase database,
     ChatRepository repository,
     SharedPreferences preferences,
   )
   seedDevData;
-  final Future<void> Function(
-    AttachmentStore store,
-    ChatRepository repository,
-  )
+  final Future<void> Function(AttachmentStore store, ChatRepository repository)
   cleanupAttachments;
   final Future<Directory> Function() supportDirectory;
 
@@ -164,6 +162,7 @@ Future<void> _seedDevData(
   //
   // EN
   // Write history samples first; Markdown samples stay newest so cold start opens the main one.
+  await seedSkillSamples(preferences);
   await seedHistorySamples(database, preferences);
   await seedMarkdownSamples(repository, preferences);
 }
@@ -187,12 +186,7 @@ Future<BootstrapResult> bootstrap(StartupDeps deps) async {
     preferences = await deps.loadPreferences();
   } on Object catch (error, stackTrace) {
     debugLog('loading preferences failed', error);
-    throw StartupFailure(
-      error,
-      stackTrace,
-      database: null,
-      preferences: null,
-    );
+    throw StartupFailure(error, stackTrace, database: null, preferences: null);
   }
 
   AppDatabase? database;

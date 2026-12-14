@@ -2,7 +2,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../shared/data/chat_repository.dart';
 import '../shared/data/database.dart';
+import '../shared/models/skill.dart';
 import '../shared/models/types.dart';
+import '../shared/prefs/skills_store.dart';
 import 'markdown_samples.dart';
 
 /// ZH
@@ -53,6 +55,96 @@ const int stressSessionSampleCount = 1000;
 const String _sampleHashKey = 'dev.markdownSampleHash';
 const String _historyHashKey = 'dev.historySampleHash';
 const String _stressHashKey = 'dev.stressSampleHash';
+const String _skillsHashKey = 'dev.skillsSampleHash';
+
+/// ZH
+/// 技能库样本：10 个技能让 `/` 菜单超过限高、在菜单内滚动。
+/// 保留已有技能（含用户自建），只补缺失的样本；哈希不变时跳过。
+///
+/// EN
+/// Skill-library samples: ten skills push the `/` menu past its height limit so it
+/// scrolls. Existing skills (including user-created ones) are kept and only missing
+/// samples are appended; skipped when the sample hash is unchanged.
+Future<void> seedSkillSamples(SharedPreferences prefs) async {
+  final hash = _fnv1a([
+    for (final sample in _skillSamples)
+      '${sample.name}\u0000${sample.description}\u0000${sample.instruction}',
+  ]);
+  if (prefs.getInt(_skillsHashKey) == hash) return;
+
+  final store = SkillsStore(prefs);
+  final existing = store.load();
+  final names = {for (final skill in existing) skill.name};
+  final now = DateTime.now().millisecondsSinceEpoch;
+  await store.save([
+    ...existing,
+    for (final (index, sample) in _skillSamples.indexed)
+      if (!names.contains(sample.name))
+        Skill(
+          id: 'dev-skill-${index + 1}',
+          name: sample.name,
+          description: sample.description,
+          instruction: sample.instruction,
+          createdAt: now,
+          updatedAt: now,
+        ),
+  ]);
+  await prefs.setInt(_skillsHashKey, hash);
+}
+
+const List<({String name, String description, String instruction})>
+_skillSamples = [
+  (
+    name: 'summarize',
+    description: '把长文压成要点清单',
+    instruction: '用中文输出不超过五条要点，每条一行，先结论后细节。',
+  ),
+  (
+    name: 'translate',
+    description: '中英互译并保留术语',
+    instruction: '在两种语言间互译，保留代码、路径与专有名词原文，只输出译文。',
+  ),
+  (
+    name: 'proofread',
+    description: '校对错字与语句不通',
+    instruction: '找出错别字、标点与语病，逐条给出修改建议，不改原意。',
+  ),
+  (
+    name: 'explain-code',
+    description: '逐段解释代码意图',
+    instruction: '按调用顺序解释代码作用，指出边界条件与潜在问题。',
+  ),
+  (
+    name: 'write-tests',
+    description: '为改动补单元测试',
+    instruction: '为给定代码写最小可复现的单元测试，覆盖正常路径与一个失败路径。',
+  ),
+  (
+    name: 'review-diff',
+    description: '审查 diff 中的缺陷',
+    instruction: '只报告会导致错误行为的问题，标明文件与行号，给出修复建议。',
+  ),
+  (
+    name: 'sql-explain',
+    description: '解释查询计划与索引',
+    instruction: '说明 SQL 的执行计划、瓶颈与可加的索引，必要时给出改写。',
+  ),
+  (
+    name: 'regex-builder',
+    description: '按描述生成正则',
+    instruction: '依据描述构造正则，解释每一段含义，并给两条匹配与两条不匹配示例。',
+  ),
+  (
+    name: 'api-design',
+    description: '设计 REST 接口',
+    instruction: '给出资源、方法与状态码，说明分页、错误格式与版本策略。',
+  ),
+  (
+    name: 'release-notes',
+    description: '从提交生成发版说明',
+    instruction: '按新增、修复、移除分组整理提交，写面向用户的一句话说明。',
+  ),
+];
 
 /// ZH
 /// debug 构建启动时写入 Markdown 样本会话。
