@@ -13,11 +13,10 @@ import '../shared/models/types.dart';
 import '../shared/providers.dart';
 
 /// ZH
-/// 根页面：打开最近会话（没有则为空对话），并接线会话抽屉与设置路由。
+/// 根页面：冷启动停在新对话，并接线会话抽屉与设置路由。
 ///
 /// EN
-/// Root page: open the latest session (or an empty chat) and wire the Session Drawer
-/// and settings routes.
+/// Root page: start on a new chat and wire the Session Drawer and settings routes.
 class ChatHome extends ConsumerStatefulWidget {
   const ChatHome({super.key});
 
@@ -27,8 +26,7 @@ class ChatHome extends ConsumerStatefulWidget {
 
 class _ChatHomeState extends ConsumerState<ChatHome> {
   String? _selectedId;
-  bool _draft = false;
-  bool _openedLatest = false;
+  bool _draft = true;
   int _focusRequests = 0;
 
   /// ZH
@@ -55,16 +53,13 @@ class _ChatHomeState extends ConsumerState<ChatHome> {
   String? _pendingCreatedId;
 
   /// ZH
-  /// 冷启动打开最近会话；空列表保持空对话。
+  /// 冷启动停在新对话；选中会话被删除后回落到最近剩余会话。
   ///
   /// EN
-  /// Cold start opens the latest session; an empty list keeps an empty chat.
+  /// Cold start stays on a new chat; deleting the selected session falls back to
+  /// the latest remaining session.
   String? _current(List<SessionSummary> sessions) {
     if (_draft) return null;
-    if (!_openedLatest) {
-      _openedLatest = true;
-      if (sessions.isNotEmpty) _selectedId = sessions.first.id;
-    }
     final selected = _selectedId;
     if (selected != null) {
       final listed = sessions.any((item) => item.id == selected);

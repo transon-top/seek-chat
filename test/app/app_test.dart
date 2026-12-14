@@ -286,6 +286,12 @@ Future<void> startNewChat(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openSession(WidgetTester tester, String sessionId) async {
+  await openDrawer(tester);
+  await tester.tap(find.byKey(ValueKey('session-row-$sessionId')));
+  await tester.pumpAndSettle();
+}
+
 /// ZH
 /// 首条消息落库可被卡住的仓储，覆盖“新会话已创建、历史列表还没它”的窗口。
 ///
@@ -587,7 +593,7 @@ void main() {
     await tester.pumpWidget(appWith(apiKey: 'sk-good'));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.text('hello'), const Offset(400, 0));
+    await tester.drag(find.text('嗨! 今天想聊些什么?'), const Offset(400, 0));
     await tester.pumpAndSettle();
 
     expect(
@@ -611,6 +617,7 @@ void main() {
     final gated = _GatedRepository(db);
     await tester.pumpWidget(appWith(apiKey: 'sk-good', chatRepository: gated));
     await tester.pumpAndSettle();
+    await openSession(tester, old.id);
     expect(find.text('Old'), findsOneWidget);
 
     await startNewChat(tester);
@@ -1310,6 +1317,7 @@ void main() {
 
     await tester.pumpWidget(appWith(apiKey: 'sk-good'));
     await tester.pumpAndSettle();
+    await openSession(tester, session.id);
 
     // ZH
     // 打开会话只显示选中分支，不把旧版本拼进消息流。
@@ -1371,6 +1379,7 @@ void main() {
     );
     await tester.pumpWidget(appWith(apiKey: 'sk-good', client: client));
     await tester.pumpAndSettle();
+    await openSession(tester, session.id);
 
     await tester.tap(find.byTooltip('编辑'));
     await tester.pumpAndSettle();
@@ -1420,6 +1429,7 @@ void main() {
     );
     await tester.pumpWidget(appWith(apiKey: 'sk-good', client: client));
     await tester.pumpAndSettle();
+    await openSession(tester, session.id);
 
     await tester.tap(find.byTooltip('编辑'));
     await tester.pumpAndSettle();
@@ -1466,7 +1476,7 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('roots on the latest chat and manages sessions from the drawer', (
+  testWidgets('starts on a new chat and manages sessions from the drawer', (
     tester,
   ) async {
     final first = await repository.createSession();
@@ -1487,6 +1497,12 @@ void main() {
     await repository.addUserMessage(sessionId: second.id, text: 'b');
 
     await tester.pumpWidget(appWith(apiKey: 'sk-good'));
+    await tester.pumpAndSettle();
+    expect(find.text('嗨! 今天想聊些什么?'), findsOneWidget);
+    expect(find.text('Second'), findsNothing);
+
+    await openDrawer(tester);
+    await tester.tap(find.byKey(ValueKey('session-row-${second.id}')));
     await tester.pumpAndSettle();
     expect(find.text('Second'), findsOneWidget);
 
@@ -1565,6 +1581,7 @@ void main() {
 
     await tester.pumpWidget(appWith(apiKey: 'sk-good'));
     await tester.pumpAndSettle();
+    await openSession(tester, first.id);
     final before = tester.widget<ChatPage>(find.byType(ChatPage));
     expect(before.sessionId, first.id);
 
@@ -1691,6 +1708,7 @@ void main() {
       appWith(apiKey: 'sk-good', speechApi: api, speechPlayer: player),
     );
     await tester.pumpAndSettle();
+    await openSession(tester, session.id);
 
     await tester.tap(find.byTooltip('朗读'));
     await tester.pump();

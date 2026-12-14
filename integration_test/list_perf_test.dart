@@ -83,10 +83,23 @@ void main() {
         child: const SeekChatApp(),
       ),
     );
-    // 冷启动直接打开最近会话（长会话）：等首屏消息出现。
+    // 冷启动停在新对话，再从抽屉打开最近会话（长会话）：等首屏消息出现。
     await pumpUntil(
       tester,
-      () => find.byKey(const Key('chat-new')).evaluate().isNotEmpty,
+      () => find.byKey(const Key('composer-input')).evaluate().isNotEmpty,
+    );
+    await tester.tap(find.byKey(const Key('chat-open-drawer')));
+    await pumpUntil(
+      tester,
+      () => find.text(longSessionSampleTitle).evaluate().isNotEmpty,
+      timeout: const Duration(seconds: 8),
+    );
+    await pumpFor(tester, const Duration(milliseconds: 400));
+    await tester.tap(find.text(longSessionSampleTitle).first);
+    await pumpUntil(
+      tester,
+      () => find.byKey(ValueKey(lastMessageId)).evaluate().isNotEmpty,
+      timeout: const Duration(seconds: 20),
     );
     await pumpFor(tester, const Duration(milliseconds: 300));
     _report('cold_start_long_session', {

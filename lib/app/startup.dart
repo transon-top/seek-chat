@@ -158,10 +158,10 @@ Future<void> _seedDevData(
     await seedStressSamples(database, preferences);
   }
   // ZH
-  // 历史样本先写，Markdown 样本保持最新，冷启动仍打开主样本会话。
+  // 历史样本先写，Markdown 样本保持最新。
   //
   // EN
-  // Write history samples first; Markdown samples stay newest so cold start opens the main one.
+  // Write history samples first; Markdown samples stay newest.
   await seedSkillSamples(preferences);
   await seedHistorySamples(database, preferences);
   await seedMarkdownSamples(repository, preferences);

@@ -53,7 +53,7 @@ Future<void> seedScreenshotSamples(
     return session.id;
   }
 
-  // Older sessions first so the Markdown sample stays newest and opens on cold start.
+  // Older sessions first so the Markdown sample stays newest.
   final quickstartId = await startSession(
     'DeepSeek API quickstart',
     now.subtract(const Duration(days: 2)),
