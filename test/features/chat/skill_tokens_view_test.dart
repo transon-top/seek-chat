@@ -78,9 +78,12 @@ void main() {
     final bubble = richTexts.firstWhere(
       (widget) => widget.text.toPlainText() == '请用 /translate 翻译 /unknown',
     );
+    final primary = ShadTheme.of(
+      tester.element(find.byKey(const Key('user-bubble-u1'))),
+    ).colorScheme.primary;
     final spans = _allSpans(bubble.text as TextSpan).toList();
     final highlighted = spans
-        .where((span) => span.style?.backgroundColor != null)
+        .where((span) => span.style?.color == primary)
         .map((span) => span.text)
         .toList();
     expect(highlighted, ['/translate']);
@@ -115,9 +118,13 @@ void main() {
     final bubble = richTexts.firstWhere(
       (widget) => widget.text.toPlainText() == '/unknown hello',
     );
+    final primary = ShadTheme.of(
+      tester.element(find.byKey(const Key('user-bubble-u1'))),
+    ).colorScheme.primary;
     expect(
-      _allSpans(bubble.text as TextSpan)
-          .where((span) => span.style?.backgroundColor != null),
+      _allSpans(
+        bubble.text as TextSpan,
+      ).where((span) => span.style?.color == primary),
       isEmpty,
     );
 
@@ -154,7 +161,7 @@ void main() {
     expect(span.toPlainText(), '/translate hello');
     expect(
       _allSpans(span)
-          .where((child) => child.style?.backgroundColor != null)
+          .where((child) => child.style?.color != null)
           .map((child) => child.text),
       ['/translate'],
     );

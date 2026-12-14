@@ -10,7 +10,6 @@ import '../../app/markdown_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/error_text.dart';
 import '../../shared/models/reply_rules.dart';
-import '../../shared/models/skill.dart';
 import '../../shared/models/types.dart';
 import '../../shared/widgets/push_menu.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
@@ -795,36 +794,15 @@ class _UserMessageViewState extends State<_UserMessageView> {
                 // Place the detector inside SelectionArea: Android text selection would steal horizontal drags.
                 child: SelectionArea(
                   child: PushMenuSwipeDetector(
-                    child: Builder(
-                      builder: (context) {
-                        final style = TextStyle(
-                          fontSize: 16,
-                          height: 1.6,
-                          color: colors.foreground,
-                        );
-                        final known = widget.skillNames.isEmpty
-                            ? const <SkillToken>[]
-                            : parseSkillTokens(
-                                message.text,
-                                knownNames: widget.skillNames,
-                              );
-                        if (known.isEmpty) {
-                          return Text(message.text, style: style);
-                        }
-                        return Text.rich(
-                          buildSkillHighlightedSpan(
-                            text: message.text,
-                            style: style,
-                            knownNames: widget.skillNames,
-                            tokenStyle: TextStyle(
-                              color: colors.primary,
-                              backgroundColor: colors.primary.withValues(
-                                alpha: 0.12,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    child: SkillHighlightedText(
+                      text: message.text,
+                      knownNames: widget.skillNames,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.6,
+                        color: colors.foreground,
+                      ),
+                      tokenStyle: TextStyle(color: colors.primary),
                     ),
                   ),
                 ),
@@ -889,15 +867,18 @@ class _EditBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          ShadInput(
-            key: const Key('edit-input'),
+          SkillTokenHighlight(
             controller: draft,
-            autofocus: true,
-            enabled: enabled,
-            minLines: 1,
-            maxLines: 6,
-            inputFormatters: inputFormatters,
-            placeholder: Text(hint),
+            child: ShadInput(
+              key: const Key('edit-input'),
+              controller: draft,
+              autofocus: true,
+              enabled: enabled,
+              minLines: 1,
+              maxLines: 6,
+              inputFormatters: inputFormatters,
+              placeholder: Text(hint),
+            ),
           ),
           const SizedBox(height: 8),
           Row(

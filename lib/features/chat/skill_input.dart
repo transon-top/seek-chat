@@ -1,8 +1,21 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../shared/models/skill.dart';
+
+/// ZH
+/// 技能 token 高亮底色的圆角、左右内边距与高度系数。
+///
+/// EN
+/// Skill-token highlight radius, horizontal padding and height factor.
+const double skillTokenChipRadius = 6;
+const double skillTokenChipHorizontalPadding = 4;
+const double skillTokenChipHeightFactor = 1.4;
 
 /// ZH
 /// 输入框光标处正在编辑的 `/query`；`slashOffset` 指向 `/`。
@@ -157,9 +170,6 @@ class SkillTokenController extends TextEditingController {
     final colors = ShadTheme.maybeOf(context)?.colorScheme;
     final tokenStyle = TextStyle(
       color: colors?.primary ?? const Color(0xFF2563EB),
-      backgroundColor: (colors?.primary ?? const Color(0xFF2563EB)).withValues(
-        alpha: 0.12,
-      ),
     );
     return buildSkillHighlightedSpan(
       text: value.text,
@@ -221,4 +231,284 @@ class SkillTokenDeleteFormatter extends TextInputFormatter {
     }
     return null;
   }
+}
+
+void _paintChip(Canvas canvas, Rect box, double fontSize, Color color) {
+  final height = math.min(
+    box.height,
+    math.max(1, fontSize * skillTokenChipHeightFactor),
+  );
+  final rect = Rect.fromLTRB(
+    box.left - skillTokenChipHorizontalPadding,
+    box.center.dy - height / 2,
+    box.right + skillTokenChipHorizontalPadding,
+    box.center.dy + height / 2,
+  );
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(rect, const Radius.circular(skillTokenChipRadius)),
+    Paint()..color = color,
+  );
+}
+
+/// ZH
+/// 在输入框文字下方绘制技能 token 的圆角高亮底色。
+///
+/// ShadInput 内部是 RenderEditable；附着背景 painter 可复用其精确文本布局与滚动偏移。
+///
+/// EN
+/// Paints rounded skill-token highlight chips behind the text of an input.
+///
+/// ShadInput wraps a RenderEditable; attaching a background painter reuses its exact text layout and scroll offset.
+class SkillTokenHighlight extends StatefulWidget {
+  const SkillTokenHighlight({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+
+  final TextEditingController controller;
+  final Widget child;
+
+  @override
+  State<SkillTokenHighlight> createState() => _SkillTokenHighlightState();
+}
+
+class _SkillTokenHighlightState extends State<SkillTokenHighlight> {
+  final GlobalKey _boxKey = GlobalKey();
+  RenderEditable? _editable;
+  late final _SkillInputChipPainter _painter = _SkillInputChipPainter(
+    widget.controller,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleAttach();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final primary =
+        ShadTheme.maybeOf(context)?.colorScheme.primary ??
+        const Color(0xFF2563EB);
+    _painter.color = primary.withValues(alpha: 0.12);
+  }
+
+  @override
+  void didUpdateWidget(SkillTokenHighlight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _painter.controller = widget.controller;
+    }
+    if (_editable == null || _editable?.painter != _painter) _scheduleAttach();
+  }
+
+  void _scheduleAttach() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _attach();
+    });
+  }
+
+  void _attach() {
+    final root = _boxKey.currentContext?.findRenderObject();
+    if (root == null) return;
+    RenderEditable? found;
+    void visit(RenderObject node) {
+      if (found != null) return;
+      if (node is RenderEditable) {
+        found = node;
+        return;
+      }
+      node.visitChildren(visit);
+    }
+
+    visit(root);
+    final editable = found;
+    if (editable == null) return;
+    _editable = editable;
+    if (editable.painter != _painter) editable.painter = _painter;
+  }
+
+  @override
+  void dispose() {
+    final editable = _editable;
+    if (editable != null && editable.attached && editable.painter == _painter) {
+      editable.painter = null;
+    }
+    _painter.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(key: _boxKey, child: widget.child);
+  }
+}
+
+class _SkillInputChipPainter extends RenderEditablePainter {
+  _SkillInputChipPainter(this._controller);
+
+  TextEditingController _controller;
+  Color color = const Color(0x1F2563EB);
+
+  TextEditingController get controller => _controller;
+  set controller(TextEditingController value) {
+    if (value == _controller) return;
+    _controller = value;
+    notifyListeners();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SkillInputChipPainter oldDelegate) =>
+      oldDelegate.controller != controller || oldDelegate.color != color;
+
+  @override
+  void paint(Canvas canvas, Size size, RenderEditable renderEditable) {
+    final ctrl = _controller;
+    final value = ctrl.value;
+    if (value.composing.isValid && !value.composing.isCollapsed) return;
+    final names = ctrl is SkillTokenController
+        ? ctrl.knownNames
+        : const <String>{};
+    if (names.isEmpty) return;
+    final tokens = parseSkillTokens(value.text, knownNames: names);
+    if (tokens.isEmpty) return;
+    final fontSize = renderEditable.text?.style?.fontSize ?? 16;
+    for (final token in tokens) {
+      final boxes = renderEditable.getBoxesForSelection(
+        TextSelection(baseOffset: token.start, extentOffset: token.end),
+      );
+      for (final box in boxes) {
+        _paintChip(canvas, box.toRect(), fontSize, color);
+      }
+    }
+  }
+}
+
+/// ZH
+/// 非编辑文本（用户气泡）中的技能 token 圆角高亮。
+///
+/// EN
+/// Rounded skill-token highlight for non-editable text (user bubbles).
+class SkillHighlightedText extends StatelessWidget {
+  const SkillHighlightedText({
+    super.key,
+    required this.text,
+    required this.knownNames,
+    required this.style,
+    required this.tokenStyle,
+  });
+
+  final String text;
+  final Set<String> knownNames;
+  final TextStyle style;
+  final TextStyle tokenStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = knownNames.isEmpty
+        ? const <SkillToken>[]
+        : parseSkillTokens(text, knownNames: knownNames);
+    if (tokens.isEmpty) return Text(text, style: style);
+    final defaultStyle = DefaultTextStyle.of(context);
+    final baseStyle = defaultStyle.style.merge(style);
+    final span = buildSkillHighlightedSpan(
+      text: text,
+      style: baseStyle,
+      knownNames: knownNames,
+      tokenStyle: tokenStyle,
+    );
+    final color = (tokenStyle.color ?? const Color(0xFF2563EB)).withValues(
+      alpha: 0.12,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : double.infinity;
+        return CustomPaint(
+          painter: _SkillTextChipPainter(
+            text: text,
+            knownNames: knownNames,
+            style: baseStyle,
+            color: color,
+            fontSize: style.fontSize ?? baseStyle.fontSize ?? 16,
+            maxWidth: maxWidth,
+            textScaler: MediaQuery.textScalerOf(context),
+            textDirection: Directionality.of(context),
+            locale: Localizations.maybeLocaleOf(context),
+            textHeightBehavior: defaultStyle.textHeightBehavior,
+          ),
+          child: Text.rich(span, style: baseStyle),
+        );
+      },
+    );
+  }
+}
+
+class _SkillTextChipPainter extends CustomPainter {
+  _SkillTextChipPainter({
+    required this.text,
+    required this.knownNames,
+    required this.style,
+    required this.color,
+    required this.fontSize,
+    required this.maxWidth,
+    required this.textScaler,
+    required this.textDirection,
+    required this.locale,
+    required this.textHeightBehavior,
+  });
+
+  final String text;
+  final Set<String> knownNames;
+  final TextStyle style;
+  final Color color;
+  final double fontSize;
+  final double maxWidth;
+  final TextScaler textScaler;
+  final TextDirection textDirection;
+  final Locale? locale;
+  final ui.TextHeightBehavior? textHeightBehavior;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tokens = parseSkillTokens(text, knownNames: knownNames);
+    if (tokens.isEmpty) return;
+    final painter = TextPainter(
+      text: TextSpan(style: style, text: text),
+      textDirection: textDirection,
+      textScaler: textScaler,
+      locale: locale,
+      textHeightBehavior: textHeightBehavior,
+    )..layout(maxWidth: maxWidth);
+    try {
+      for (final token in tokens) {
+        final boxes = painter.getBoxesForSelection(
+          TextSelection(baseOffset: token.start, extentOffset: token.end),
+          boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
+          boxWidthStyle: ui.BoxWidthStyle.tight,
+        );
+        for (final box in boxes) {
+          _paintChip(canvas, box.toRect(), fontSize, color);
+        }
+      }
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SkillTextChipPainter oldDelegate) =>
+      oldDelegate.text != text ||
+      oldDelegate.style != style ||
+      oldDelegate.color != color ||
+      oldDelegate.fontSize != fontSize ||
+      oldDelegate.maxWidth != maxWidth ||
+      oldDelegate.textScaler != textScaler ||
+      oldDelegate.textDirection != textDirection ||
+      oldDelegate.locale != locale ||
+      oldDelegate.knownNames.length != knownNames.length ||
+      !oldDelegate.knownNames.containsAll(knownNames);
 }

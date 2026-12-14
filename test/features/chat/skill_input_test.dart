@@ -217,7 +217,7 @@ void main() {
       expect(span.toPlainText(), controller.text);
       final styled = span.children!
           .whereType<TextSpan>()
-          .where((child) => child.style?.backgroundColor != null)
+          .where((child) => child.style?.color != null)
           .map((child) => child.text)
           .toList();
       expect(styled, ['/alpha']);
