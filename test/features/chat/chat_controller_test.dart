@@ -18,7 +18,9 @@ import 'package:seek_chat/shared/models/location.dart';
 import 'package:seek_chat/shared/models/reply_rules.dart';
 import 'package:seek_chat/shared/models/types.dart';
 import 'package:seek_chat/shared/prefs/preferences_provider.dart';
+import 'package:seek_chat/shared/prefs/skills_store.dart';
 import 'package:seek_chat/shared/prefs/user_metadata_store.dart';
+import 'package:seek_chat/shared/models/skill_snapshot.dart';
 import 'package:seek_chat/shared/security/api_key_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1065,4 +1067,268 @@ void main() {
       );
     },
   );
+
+  group('skills', () {
+    const translateInstruction = '翻译成英文。';
+
+    Future<void> addSkill(
+      ProviderContainer container,
+      String name,
+      String instruction,
+    ) async {
+      await container
+          .read(skillsProvider.notifier)
+          .create(
+            name: name,
+            description: 'desc $name',
+            instruction: instruction,
+          );
+    }
+
+    String userContent(Map<String, dynamic> body, {int fromEnd = 1}) {
+      final messages = body['messages'] as List<dynamic>;
+      final users = messages.where((item) => (item as Map)['role'] == 'user');
+      final content = users.toList()[users.length - fromEnd]['content'];
+      if (content is String) return content;
+      return (content as List)
+          .where((block) => block['type'] == 'text')
+          .map((block) => block['text'] as String)
+          .join('\n');
+    }
+
+    test(
+      'send expands skill text, keeps display text, and persists snapshot',
+      () async {
+        final session = await newSession();
+        late http.Request captured;
+        final container = makeContainer(
+          client: DeepSeekApiClient(
+            origin: Uri.parse(origin),
+            httpClient: MockClient.streaming((request, body) async {
+              captured = request as http.Request;
+              return streamOf(simpleReply('ok'));
+            }),
+          ),
+        );
+        await addSkill(container, 'translate', translateInstruction);
+        final controller = controllerFor(container, session.id);
+        await controller.load();
+
+        await controller.send(
+          text: '/translate hello',
+          thinking: false,
+          search: false,
+        );
+
+        final body = jsonDecode(captured.body) as Map<String, dynamic>;
+        final content = userContent(body);
+        expect(
+          content,
+          contains('<skill name="translate">\n$translateInstruction\n</skill>'),
+        );
+        expect(content, endsWith('\n\n/translate hello'));
+
+        final messages = controller.state.messages;
+        expect((messages.first as UserMessage).text, '/translate hello');
+        final live = messages.last as AssistantMessage;
+        final stored =
+            (await repository.visiblePath(session.id)).last as AssistantMessage;
+        expect(stored.skillSnapshot, isNotNull);
+        expect(live.skillSnapshot, stored.skillSnapshot);
+        expect(
+          SkillSnapshot.decode(stored.skillSnapshot)!.skills.single.instruction,
+          translateInstruction,
+        );
+      },
+    );
+
+    test('continuation and retry reuse the original skill snapshot', () async {
+      final session = await newSession();
+      final doc = pickedFile('notes.txt', content: 'hello');
+      final bodies = <Map<String, dynamic>>[];
+      var uploadOk = false;
+      final container = makeContainer(
+        client: DeepSeekApiClient(
+          origin: Uri.parse(origin),
+          httpClient: MockClient.streaming((request, body) async {
+            if (request.url.path.endsWith('/files')) {
+              if (!uploadOk) {
+                return jsonResponse({
+                  'error': {'message': 'server exploded'},
+                }, status: 500);
+              }
+              return jsonResponse({'id': 'file-1'});
+            }
+            bodies.add(
+              jsonDecode((request as http.Request).body)
+                  as Map<String, dynamic>,
+            );
+            return streamOf(simpleReply('ok'));
+          }),
+        ),
+      );
+      await addSkill(container, 'translate', translateInstruction);
+      final controller = controllerFor(container, session.id);
+      await controller.load();
+
+      await controller.send(
+        text: '/translate hello',
+        thinking: false,
+        search: false,
+        attachments: [
+          DraftAttachment(
+            id: 'att-1',
+            path: doc.path,
+            name: 'notes.txt',
+            size: 5,
+            isImage: false,
+            mimeType: 'text/plain',
+          ),
+        ],
+      );
+      final failed = controller.state.messages.last as AssistantMessage;
+      expect(failed.skillSnapshot, isNull);
+
+      // ZH 上传失败时还未解析快照；重试时补解析，之后修改技能，续写仍复用已落库快照。
+      // EN Upload failure happens before snapshot resolution; retry resolves it, and
+      // continuation still reuses the persisted snapshot after the skill changes.
+      uploadOk = true;
+      await controller.retryUpload(failed, thinking: false, search: false);
+      expect(userContent(bodies.last), contains(translateInstruction));
+      final done = controller.state.messages.last as AssistantMessage;
+      final originalSnapshot = done.skillSnapshot;
+      expect(originalSnapshot, isNotNull);
+
+      final skill = container.read(skillsProvider).single;
+      await container
+          .read(skillsProvider.notifier)
+          .update(skill.copyWith(instruction: '新的指令'));
+      final stopped = AssistantMessage(
+        id: done.id,
+        parentId: done.parentId,
+        createdAt: done.createdAt,
+        status: ReplyStatus.stopped,
+        blocks: done.blocks,
+        model: done.model,
+        thinking: done.thinking,
+        search: done.search,
+        latestReminder: done.latestReminder,
+        skillSnapshot: done.skillSnapshot,
+        prefix: done.prefix,
+      );
+      await controller.continueReply(stopped, thinking: false, search: false);
+      expect(userContent(bodies.last), contains(translateInstruction));
+      expect(userContent(bodies.last), isNot(contains('新的指令')));
+      final stored =
+          (await repository.visiblePath(session.id)).last as AssistantMessage;
+      expect(stored.skillSnapshot, originalSnapshot);
+    });
+
+    test(
+      'regenerate reuses the original snapshot even after the skill is deleted',
+      () async {
+        final session = await newSession();
+        final bodies = <Map<String, dynamic>>[];
+        final container = makeContainer(
+          client: DeepSeekApiClient(
+            origin: Uri.parse(origin),
+            httpClient: MockClient.streaming((request, body) async {
+              bodies.add(
+                jsonDecode((request as http.Request).body)
+                    as Map<String, dynamic>,
+              );
+              return streamOf(simpleReply('ok'));
+            }),
+          ),
+        );
+        await addSkill(container, 'translate', translateInstruction);
+        final controller = controllerFor(container, session.id);
+        await controller.load();
+
+        await controller.send(
+          text: '/translate hello',
+          thinking: false,
+          search: false,
+        );
+        final first = controller.state.messages.last as AssistantMessage;
+        await container
+            .read(skillsProvider.notifier)
+            .delete(container.read(skillsProvider).single.id);
+
+        await controller.regenerate(first, thinking: false, search: false);
+
+        final fresh = controller.state.messages.last as AssistantMessage;
+        expect(fresh.id, isNot(first.id));
+        expect(fresh.skillSnapshot, first.skillSnapshot);
+        expect(userContent(bodies.last), contains(translateInstruction));
+        final stored =
+            (await repository.visiblePath(session.id)).last as AssistantMessage;
+        expect(stored.skillSnapshot, first.skillSnapshot);
+      },
+    );
+
+    test(
+      'edit reuses old entries and resolves added tokens from the library',
+      () async {
+        final session = await newSession();
+        final bodies = <Map<String, dynamic>>[];
+        final container = makeContainer(
+          client: DeepSeekApiClient(
+            origin: Uri.parse(origin),
+            httpClient: MockClient.streaming((request, body) async {
+              bodies.add(
+                jsonDecode((request as http.Request).body)
+                    as Map<String, dynamic>,
+              );
+              return streamOf(simpleReply('ok'));
+            }),
+          ),
+        );
+        await addSkill(container, 'a', 'A 旧');
+        await addSkill(container, 'b', 'B 当前');
+        final controller = controllerFor(container, session.id);
+        await controller.load();
+        await controller.send(text: '/a hello', thinking: false, search: false);
+        final skillA = container
+            .read(skillsProvider)
+            .firstWhere((skill) => skill.name == 'a');
+        await container
+            .read(skillsProvider.notifier)
+            .update(skillA.copyWith(instruction: 'A 新'));
+
+        final question = controller.state.messages.first as UserMessage;
+        await controller.editMessage(
+          question,
+          text: '/a /b hello',
+          thinking: false,
+          search: false,
+        );
+        final added = controller.state.messages.last as AssistantMessage;
+        final entries = SkillSnapshot.decode(added.skillSnapshot)!.skills;
+        expect(entries.map((e) => e.name), ['a', 'b']);
+        expect(entries.first.instruction, 'A 旧');
+        expect(entries.last.instruction, 'B 当前');
+        expect(userContent(bodies.last), contains('A 旧'));
+        expect(userContent(bodies.last), contains('B 当前'));
+
+        final editedQuestion = controller.state.messages
+            .whereType<UserMessage>()
+            .firstWhere((item) => item.text == '/a /b hello');
+        await controller.editMessage(
+          editedQuestion,
+          text: '/b hello',
+          thinking: false,
+          search: false,
+        );
+        final trimmed = controller.state.messages.last as AssistantMessage;
+        expect(
+          SkillSnapshot.decode(trimmed.skillSnapshot)!.skills
+              .map((e) => e.name),
+          ['b'],
+        );
+        expect(userContent(bodies.last), isNot(contains('A 旧')));
+        expect(userContent(bodies.last), contains('B 当前'));
+      },
+    );
+  });
 }

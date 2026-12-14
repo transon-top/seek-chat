@@ -1,7 +1,7 @@
 # 输入区与附件
 
-状态：已实现 · 最后核对：2026-11-23
-适用：SeekChat `0.5.0+1` · 数据库 `schemaVersion 2`
+状态：已实现 · 最后核对：2026-12-14
+适用：SeekChat `0.5.0+1` · 数据库 `schemaVersion 3`
 
 ## 1. 范围与入口
 
@@ -157,7 +157,7 @@
 - 删除会话时删除消息与附件关联，提交后回收不再被引用的本地原件；
   远端 Files API 文件不删除。
 - 应用支持目录下的 `attachments/<id>` 存原件；数据库不存绝对路径。
-- 数据库 `schemaVersion 2`；本功能未新增表或列。
+- 数据库 `schemaVersion 3`；本功能未新增表或列。
 
 ## 5. 已知限制
 
@@ -185,6 +185,7 @@
 ## 相关文档
 
 - [按住说话与朗读](speech.md)
+- [输入区技能（`/` 技能菜单）](skills.md)
 - [聊天与回复](../chat/replies.md)
 - [内容安全与拒答](../chat/safety.md)
 - [设置与用户元信息](../settings/settings-metadata.md)

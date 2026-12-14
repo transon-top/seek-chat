@@ -384,5 +384,64 @@
   "settingsMicDenied": "Denied",
   "settingsSpeechDescription": "Voice input needs microphone access; read-aloud does not. Works in the foreground only.",
   "settingsOpenSystemSettings": "Open system settings",
-  "scrollToBottom": "Back to bottom"
+  "scrollToBottom": "Back to bottom",
+  "settingsPersonalization": "Personalization",
+  "settingsSkills": "Skills",
+  "skillsEmptyTitle": "No skills yet",
+  "skillsEmptyBody": "Create a skill, then type /name in the composer to use it.",
+  "skillsCreate": "New skill",
+  "skillsEditTitle": "Edit skill",
+  "skillsNewTitle": "New skill",
+  "skillName": "Name",
+  "skillNameHint": "Lowercase letters, digits, and hyphens",
+  "skillNameEmpty": "Enter a skill name",
+  "skillNameTooLong": "Name must be at most {count} characters",
+  "@skillNameTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillNameInvalid": "Use lowercase letters, digits, and hyphens; do not start or end with a hyphen",
+  "skillNameReserved": "This name is reserved",
+  "skillNameDuplicate": "A skill with this name already exists",
+  "skillDescriptionLabel": "Description",
+  "skillDescriptionEmpty": "Enter a description",
+  "skillDescriptionTooLong": "Description must be at most {count} characters",
+  "@skillDescriptionTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillInstructionLabel": "Instruction",
+  "skillInstructionHint": "Sent to the model when a message includes /name",
+  "skillInstructionEmpty": "Enter an instruction",
+  "skillInstructionTooLong": "Instruction must be at most {count} characters",
+  "@skillInstructionTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPreview": "Shown in messages as /name",
+  "skillDelete": "Delete skill",
+  "skillDeleteTitle": "Delete skill?",
+  "skillDeleteBody": "Snapshots already saved with sent messages are kept.",
+  "skillMenuTitle": "Skills",
+  "skillMenuEmpty": "No skills yet",
+  "skillMenuNoMatch": "No matching skills",
+  "skillMenuCreate": "Create",
+  "skillMenuSettings": "Manage skills",
+  "skillMenuInsert": "Insert skill {name}",
+  "@skillMenuInsert": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

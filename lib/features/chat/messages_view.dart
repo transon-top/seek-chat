@@ -10,12 +10,14 @@ import '../../app/markdown_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/error_text.dart';
 import '../../shared/models/reply_rules.dart';
+import '../../shared/models/skill.dart';
 import '../../shared/models/types.dart';
 import '../../shared/widgets/push_menu.dart';
 import '../../shared/widgets/scroll_edge_fade.dart';
 import 'attachments_view.dart';
 import 'markdown_view.dart';
 import 'reply_view.dart';
+import 'skill_input.dart';
 import 'speech/read_aloud_button.dart';
 import 'speech/speech_controller.dart';
 
@@ -59,6 +61,7 @@ class ChatMessageList extends StatefulWidget {
     this.onRegenerate,
     this.onContinue,
     this.onRetryUpload,
+    this.skillNames = const {},
   });
 
   final List<Message> messages;
@@ -71,6 +74,13 @@ class ChatMessageList extends StatefulWidget {
   final ValueChanged<AssistantMessage>? onRegenerate;
   final ValueChanged<AssistantMessage>? onContinue;
   final ValueChanged<AssistantMessage>? onRetryUpload;
+
+  /// ZH
+  /// 已知技能名，用于用户气泡与编辑框的 token 高亮。
+  ///
+  /// EN
+  /// Known skill names for token highlighting in user bubbles and the edit box.
+  final Set<String> skillNames;
 
   @override
   State<ChatMessageList> createState() => _ChatMessageListState();
@@ -444,6 +454,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                   onRegenerate: widget.onRegenerate,
                   onContinue: widget.onContinue,
                   onRetryUpload: widget.onRetryUpload,
+                  skillNames: widget.skillNames,
                 );
                 final item = Padding(
                   // ZH
@@ -622,6 +633,7 @@ class _MessageView extends StatelessWidget {
     required this.onRegenerate,
     required this.onContinue,
     required this.onRetryUpload,
+    required this.skillNames,
   });
 
   final Message message;
@@ -636,6 +648,13 @@ class _MessageView extends StatelessWidget {
   final ValueChanged<AssistantMessage>? onContinue;
   final ValueChanged<AssistantMessage>? onRetryUpload;
 
+  /// ZH
+  /// 已知技能名，用于用户气泡与编辑框的 token 高亮。
+  ///
+  /// EN
+  /// Known skill names for token highlighting in user bubbles and the edit box.
+  final Set<String> skillNames;
+
   @override
   Widget build(BuildContext context) {
     final message = this.message;
@@ -645,6 +664,7 @@ class _MessageView extends StatelessWidget {
         versions: versions,
         onEdit: busy ? null : onEdit,
         onSelectVersion: busy ? null : onSelectVersion,
+        skillNames: skillNames,
       );
     }
     if (message is! AssistantMessage) return const SizedBox.shrink();
@@ -674,22 +694,31 @@ class _UserMessageView extends StatefulWidget {
     required this.versions,
     required this.onEdit,
     required this.onSelectVersion,
+    required this.skillNames,
   });
 
   final UserMessage message;
   final MessageVersions? versions;
   final Future<bool> Function(UserMessage message, String text)? onEdit;
   final ValueChanged<String>? onSelectVersion;
+  final Set<String> skillNames;
 
   @override
   State<_UserMessageView> createState() => _UserMessageViewState();
 }
 
 class _UserMessageViewState extends State<_UserMessageView> {
-  late final TextEditingController _draft = TextEditingController(
+  late final SkillTokenController _draft = SkillTokenController(
+    knownNames: widget.skillNames,
     text: widget.message.text,
   );
   bool _editing = false;
+
+  @override
+  void didUpdateWidget(_UserMessageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _draft.updateKnownNames(widget.skillNames);
+  }
 
   @override
   void dispose() {
@@ -698,6 +727,7 @@ class _UserMessageViewState extends State<_UserMessageView> {
   }
 
   void _startEditing() {
+    _draft.updateKnownNames(widget.skillNames);
     _draft.text = widget.message.text;
     setState(() => _editing = true);
   }
@@ -735,6 +765,9 @@ class _UserMessageViewState extends State<_UserMessageView> {
               hint: strings.composerPlaceholder,
               enabled: widget.onEdit != null,
               hasAttachments: message.attachments.isNotEmpty,
+              inputFormatters: [
+                SkillTokenDeleteFormatter(knownNames: () => widget.skillNames),
+              ],
               onCancel: () => setState(() => _editing = false),
               onSubmit: _submit,
             )
@@ -762,13 +795,36 @@ class _UserMessageViewState extends State<_UserMessageView> {
                 // Place the detector inside SelectionArea: Android text selection would steal horizontal drags.
                 child: SelectionArea(
                   child: PushMenuSwipeDetector(
-                    child: Text(
-                      message.text,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.6,
-                        color: colors.foreground,
-                      ),
+                    child: Builder(
+                      builder: (context) {
+                        final style = TextStyle(
+                          fontSize: 16,
+                          height: 1.6,
+                          color: colors.foreground,
+                        );
+                        final known = widget.skillNames.isEmpty
+                            ? const <SkillToken>[]
+                            : parseSkillTokens(
+                                message.text,
+                                knownNames: widget.skillNames,
+                              );
+                        if (known.isEmpty) {
+                          return Text(message.text, style: style);
+                        }
+                        return Text.rich(
+                          buildSkillHighlightedSpan(
+                            text: message.text,
+                            style: style,
+                            knownNames: widget.skillNames,
+                            tokenStyle: TextStyle(
+                              color: colors.primary,
+                              backgroundColor: colors.primary.withValues(
+                                alpha: 0.12,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -814,6 +870,7 @@ class _EditBox extends StatelessWidget {
     required this.hasAttachments,
     required this.onCancel,
     required this.onSubmit,
+    this.inputFormatters,
   });
 
   final TextEditingController draft;
@@ -822,6 +879,7 @@ class _EditBox extends StatelessWidget {
   final bool hasAttachments;
   final VoidCallback onCancel;
   final VoidCallback onSubmit;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context) {
@@ -838,6 +896,7 @@ class _EditBox extends StatelessWidget {
             enabled: enabled,
             minLines: 1,
             maxLines: 6,
+            inputFormatters: inputFormatters,
             placeholder: Text(hint),
           ),
           const SizedBox(height: 8),

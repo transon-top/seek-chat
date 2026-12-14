@@ -1,6 +1,6 @@
 # 消息渲染
 
-状态：已实现 · 最后核对：2026-11-23
+状态：已实现 · 最后核对：2026-12-14
 适用：SeekChat `0.5.0+1`
 
 ## 1. 范围与入口
@@ -60,6 +60,15 @@ assistant 回复正文、过程性正文、思考块与工具结果的展示。�
 - Markdown 按顶层段做增量缓存：追加只重建尾段，已定稿段复用。
 - 思考正文使用较小字号，不渲染链接，不挂引用角标。
 
+### 2.7 用户消息气泡与技能 token
+
+- 用户消息气泡正文为原文；当前技能库中已知的 `/name`（Skill Token）以主题
+  主色文字 + 12% 同色底色高亮，不改变字号、字重与行高，纯文本与原文逐字符
+  一致。
+- 未知或已删除技能的 `/name` 按普通文本展示；复制按钮与选择复制都得到原始
+  `/name` 文本，不展开技能正文。
+- 编辑历史提问时输入框使用同一 token 高亮与整段退格删除规则。
+
 ## 3. 边界与错误
 
 | 情况 | 行为 |
@@ -96,9 +105,11 @@ assistant 回复正文、过程性正文、思考块与工具结果的展示。�
   代码块、图片地址、链接与超长降级。
 - `test/features/chat/reply_view_test.dart`：思考、过程性正文与工具块的组合。
 - `test/features/chat/messages_view_test.dart`：消息列表中的渲染与滚动。
+- `test/features/chat/skill_tokens_view_test.dart`：气泡 token 高亮、未知 token、
+  复制原文与编辑框。
 
 ## 相关文档
 
 - [聊天与回复](replies.md)
 - [联网搜索与深度思考](web-search.md)
-- [`GLOSSARY.md`](../../../GLOSSARY.md)：ReplyBlock、Thinking、Citation
+- [`GLOSSARY.md`](../../../GLOSSARY.md)：ReplyBlock、Thinking、Citation、Skill Token

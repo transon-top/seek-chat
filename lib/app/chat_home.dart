@@ -183,6 +183,12 @@ class _ChatHomeState extends ConsumerState<ChatHome> {
           onSessionCreated: _created,
           onSessionDiscarded: _discarded,
           onOpenKeySettings: () => _openSettings(focusApiKey: true),
+          onOpenSkillsSettings: () async {
+            await context.push(SettingsRoutes.skills);
+          },
+          onCreateSkill: () async {
+            await context.push(SettingsRoutes.skillNew);
+          },
           drawer: SessionDrawer(
             currentSessionId: current,
             onOpen: _open,

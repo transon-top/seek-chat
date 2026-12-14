@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,8 +21,10 @@ import 'photo_strip.dart';
 import '../../shared/error_text.dart';
 import '../../shared/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../shared/models/skill.dart';
 import '../../shared/models/types.dart';
 import '../../shared/prefs/chat_options_store.dart';
+import '../../shared/prefs/skills_store.dart';
 import '../../shared/providers.dart';
 import '../../shared/speech/permissions.dart';
 import '../../shared/toast.dart';
@@ -31,6 +35,8 @@ import 'upload_tasks.dart';
 import 'chat_controller.dart';
 import 'composer.dart';
 import 'markdown_view.dart';
+import 'skill_input.dart';
+import 'skill_menu.dart';
 import 'messages_view.dart';
 
 /// ZH
@@ -53,6 +59,8 @@ class ChatPage extends ConsumerStatefulWidget {
     this.onSessionCreated,
     this.onSessionDiscarded,
     this.onOpenKeySettings,
+    this.onOpenSkillsSettings,
+    this.onCreateSkill,
     this.focusRequest = 0,
   });
 
@@ -76,6 +84,20 @@ class ChatPage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenKeySettings;
 
   /// ZH
+  /// 打开设置里的技能列表页（由 `app/` 注入接线）；返回后恢复输入框状态。
+  ///
+  /// EN
+  /// Open the Skills settings page (wired by `app/`); restore composer state on return.
+  final Future<void> Function()? onOpenSkillsSettings;
+
+  /// ZH
+  /// 打开新建技能页（由 `app/` 注入接线）。
+  ///
+  /// EN
+  /// Open the new-skill page (wired by `app/`).
+  final Future<void> Function()? onCreateSkill;
+
+  /// ZH
   /// 每次递增表示外部要求聚焦输入框（新对话）。
   ///
   /// EN
@@ -87,8 +109,9 @@ class ChatPage extends ConsumerStatefulWidget {
 }
 
 class _ChatPageState extends ConsumerState<ChatPage> {
-  final TextEditingController _input = TextEditingController();
+  late final SkillTokenController _input;
   final FocusNode _inputFocus = FocusNode();
+  final Object _composerTapGroup = Object();
   final List<DraftAttachment> _attachments = [];
   late final ChatOptionsStore _options;
   late final SpeechController _speech;
@@ -112,6 +135,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   /// Do not refresh the strip on resume while the camera, photo or file picker is open.
   bool _pickerActive = false;
 
+  bool _inputFocused = false;
+  bool _inputHasQuery = false;
+  bool _menuSuppressed = false;
+  int _menuSelectedIndex = 0;
+  String? _lastMenuQueryKey;
+
   /// ZH
   /// 草稿会话创建后，先占住控制器，避免自动销毁丢掉首轮流式状态。
   ///
@@ -124,6 +153,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     super.initState();
     _options = ref.read(chatOptionsStoreProvider);
     _speech = ref.read(speechControllerProvider.notifier);
+    _input = SkillTokenController(
+      knownNames: {for (final skill in ref.read(skillsProvider)) skill.name},
+    );
+    _input.addListener(_handleInputChanged);
     _thinking = _options.thinking;
     _search = _options.search;
     _sessionId = widget.sessionId;
@@ -172,6 +205,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     _controllerHold?.close();
     unawaited(_speech.stopAll());
     _inputFocus.removeListener(_handleInputFocus);
+    _input.removeListener(_handleInputChanged);
     _input.dispose();
     _inputFocus.dispose();
     super.dispose();
@@ -303,8 +337,94 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   /// EN
   /// Collapse the panel on composer focus; the keyboard and panel never show together (ui.md §5.2).
   void _handleInputFocus() {
-    if (_inputFocus.hasFocus && _panelOpen) {
-      setState(() => _panelOpen = false);
+    final focused = _inputFocus.hasFocus;
+    if (focused == _inputFocused && !(focused && _panelOpen)) return;
+    setState(() {
+      _inputFocused = focused;
+      if (focused && _panelOpen) _panelOpen = false;
+    });
+  }
+
+  void _handleInputChanged() {
+    var changed = false;
+    if (_menuSuppressed) {
+      _menuSuppressed = false;
+      changed = true;
+    }
+    final query = skillQueryAt(_input.value);
+    final hasQuery = query != null;
+    if (hasQuery != _inputHasQuery) {
+      _inputHasQuery = hasQuery;
+      changed = true;
+    }
+    final key = query == null
+        ? null
+        : '${query.slashOffset}:${query.endOffset}';
+    if (key != _lastMenuQueryKey) {
+      _lastMenuQueryKey = key;
+      _menuSelectedIndex = 0;
+      changed = true;
+    }
+    if (changed && mounted) setState(() {});
+  }
+
+  void _insertSkill(Skill skill) {
+    final query = skillQueryAt(_input.value);
+    if (query == null) return;
+    final text = _input.value.text.replaceRange(
+      query.slashOffset,
+      query.endOffset,
+      '/${skill.name} ',
+    );
+    _input.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: query.slashOffset + skill.name.length + 2,
+      ),
+      composing: TextRange.empty,
+    );
+    _inputFocus.requestFocus();
+  }
+
+  List<Skill> _menuItemsFor(SkillQuery query) =>
+      filterSkillsForQuery(ref.read(skillsProvider), query.prefix);
+
+  void _moveMenuSelection(int delta) {
+    final query = skillQueryAt(_input.value);
+    if (query == null) return;
+    final items = _menuItemsFor(query);
+    if (items.isEmpty) return;
+    final current = _menuSelectedIndex.clamp(0, items.length - 1);
+    setState(
+      () =>
+          _menuSelectedIndex = (current + delta + items.length) % items.length,
+    );
+  }
+
+  void _confirmMenuSelection() {
+    final query = skillQueryAt(_input.value);
+    if (query == null) return;
+    final items = _menuItemsFor(query);
+    if (items.isEmpty) return;
+    _insertSkill(items[_menuSelectedIndex.clamp(0, items.length - 1)]);
+  }
+
+  void _dismissMenu() {
+    if (skillQueryAt(_input.value) == null) return;
+    setState(() => _menuSuppressed = true);
+  }
+
+  Future<void> _openSettingsRoute(Future<void> Function()? open) async {
+    if (open == null) return;
+    final restoreFocus = _inputFocus.hasFocus;
+    setState(() => _menuSuppressed = true);
+    await open();
+    if (!mounted) return;
+    setState(() => _menuSuppressed = false);
+    if (restoreFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _inputFocus.requestFocus();
+      });
     }
   }
 
@@ -733,6 +853,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
     final messages = state.messages;
     final strings = AppLocalizations.of(context)!;
+    final skills = ref.watch(skillsProvider);
+    final skillNames = {for (final skill in skills) skill.name};
+    ref.listen<List<Skill>>(skillsProvider, (previous, next) {
+      _input.updateKnownNames({for (final skill in next) skill.name});
+    });
+    final menuOpen =
+        _inputHasQuery &&
+        _inputFocused &&
+        !_menuSuppressed &&
+        !_panelOpen &&
+        !state.busy &&
+        !speech.phase.voiceBusy;
     // ZH
     // 首次读取完成前按「有 Key」渲染，避免提示条闪烁；读取失败按无 Key。
     //
@@ -827,6 +959,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       onVoicePointerCancel: _voicePointerCancel,
       onVoiceCancelArmed: _voiceCancelArmed,
       onVoiceCancel: _voiceCancel,
+      inputFormatters: [
+        SkillTokenDeleteFormatter(knownNames: () => _input.knownNames),
+      ],
+      inputGroupId: _composerTapGroup,
     );
     // ZH
     // 录音 / 识别浮层覆盖输入卡并向上延伸 60% 屏高（ui.md §8.2）。
@@ -842,11 +978,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     return PushMenu(
       menu: widget.drawer ?? const SizedBox.shrink(),
       child: PopScope(
-        canPop: !_panelOpen && !voiceCancelable,
+        canPop: !_panelOpen && !voiceCancelable && !menuOpen,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           if (_panelOpen) {
             setState(() => _panelOpen = false);
+            return;
+          }
+          if (menuOpen) {
+            _dismissMenu();
             return;
           }
           _speech.cancelFromBack();
@@ -854,83 +994,195 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         child: Scaffold(
           body: Stack(
             children: [
-              Column(
-                children: [
-                  Expanded(
-                    child: PushMenuSwipeDetector(
-                      child: Column(
-                        children: [
-                          SafeArea(
-                            bottom: false,
-                            child: ChatHeader(
-                              title: state.title.isEmpty
-                                  ? strings.untitledChat
-                                  : state.title,
-                              onNewChat: widget.onNewChat,
-                              inConversation: messages.isNotEmpty,
+              CallbackShortcuts(
+                bindings: menuOpen
+                    ? {
+                        const SingleActivator(
+                          LogicalKeyboardKey.arrowDown,
+                        ): () =>
+                            _moveMenuSelection(1),
+                        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                            _moveMenuSelection(-1),
+                        const SingleActivator(LogicalKeyboardKey.enter):
+                            _confirmMenuSelection,
+                        const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                            _confirmMenuSelection,
+                        const SingleActivator(LogicalKeyboardKey.escape):
+                            _dismissMenu,
+                      }
+                    : const {},
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: PushMenuSwipeDetector(
+                        child: Column(
+                          children: [
+                            SafeArea(
+                              bottom: false,
+                              child: ChatHeader(
+                                title: state.title.isEmpty
+                                    ? strings.untitledChat
+                                    : state.title,
+                                onNewChat: widget.onNewChat,
+                                inConversation: messages.isNotEmpty,
+                              ),
                             ),
-                          ),
-                          if (state.error != null)
-                            _ErrorBanner(
-                              message: localMessageText(strings, state.error!),
-                              onDismiss: _controller.clearError,
-                            ),
-                          Expanded(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 150),
-                              child: messages.isEmpty
-                                  ? const _EmptyGreeting()
-                                  : ChatMessageList(
-                                      // ZH
-                                      // 切换会话时重建状态，初始窗口随之重置。
-                                      //
-                                      // EN
-                                      // Rebuild state on Session switch, resetting the initial window.
-                                      key: ValueKey(sessionId),
-                                      messages: messages,
-                                      versions: state.versions,
-                                      busy: state.busy,
-                                      speech: speech,
-                                      onReadAloud: (reply, text) =>
-                                          _speech.toggleReadAloud(
-                                            messageId: reply.id,
-                                            text: text,
+                            if (state.error != null)
+                              _ErrorBanner(
+                                message: localMessageText(
+                                  strings,
+                                  state.error!,
+                                ),
+                                onDismiss: _controller.clearError,
+                              ),
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) => Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.translucent,
+                                        onTap: () {
+                                          if (_inputFocus.hasFocus) {
+                                            _inputFocus.unfocus();
+                                          }
+                                        },
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 150,
                                           ),
-                                      onEdit: state.busy ? null : _editMessage,
-                                      onSelectVersion: state.busy
-                                          ? null
-                                          : _selectVersion,
-                                      onRegenerate: state.busy
-                                          ? null
-                                          : _regenerate,
-                                      onContinue: state.busy ? null : _continue,
-                                      onRetryUpload: state.busy
-                                          ? null
-                                          : (reply) => _controller.retryUpload(
-                                              reply,
-                                              thinking: _thinking,
-                                              search: _search,
-                                            ),
+                                          child: messages.isEmpty
+                                              ? const _EmptyGreeting()
+                                              : ChatMessageList(
+                                                  // ZH
+                                                  // 切换会话时重建状态，初始窗口随之重置。
+                                                  //
+                                                  // EN
+                                                  // Rebuild state on Session switch, resetting the initial window.
+                                                  key: ValueKey(sessionId),
+                                                  messages: messages,
+                                                  versions: state.versions,
+                                                  busy: state.busy,
+                                                  speech: speech,
+                                                  skillNames: skillNames,
+                                                  onReadAloud: (reply, text) =>
+                                                      _speech.toggleReadAloud(
+                                                        messageId: reply.id,
+                                                        text: text,
+                                                      ),
+                                                  onEdit: state.busy
+                                                      ? null
+                                                      : _editMessage,
+                                                  onSelectVersion: state.busy
+                                                      ? null
+                                                      : _selectVersion,
+                                                  onRegenerate: state.busy
+                                                      ? null
+                                                      : _regenerate,
+                                                  onContinue: state.busy
+                                                      ? null
+                                                      : _continue,
+                                                  onRetryUpload: state.busy
+                                                      ? null
+                                                      : (reply) => _controller
+                                                            .retryUpload(
+                                                              reply,
+                                                              thinking:
+                                                                  _thinking,
+                                                              search: _search,
+                                                            ),
+                                                ),
+                                        ),
+                                      ),
                                     ),
+                                    Positioned(
+                                      left: 16,
+                                      right: 16,
+                                      bottom: 8,
+                                      child:
+                                          ValueListenableBuilder<
+                                            TextEditingValue
+                                          >(
+                                            valueListenable: _input,
+                                            builder: (context, value, _) {
+                                              if (!menuOpen) {
+                                                return const SizedBox.shrink();
+                                              }
+                                              final query = skillQueryAt(value);
+                                              if (query == null) {
+                                                return const SizedBox.shrink();
+                                              }
+                                              final items =
+                                                  filterSkillsForQuery(
+                                                    skills,
+                                                    query.prefix,
+                                                  );
+                                              final selected = items.isEmpty
+                                                  ? 0
+                                                  : _menuSelectedIndex.clamp(
+                                                      0,
+                                                      items.length - 1,
+                                                    );
+                                              final maxHeight = math.min(
+                                                280.0,
+                                                math.max(
+                                                  0.0,
+                                                  constraints.maxHeight - 16,
+                                                ),
+                                              );
+                                              return ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxHeight: maxHeight,
+                                                ),
+                                                child: TextFieldTapRegion(
+                                                  groupId: _composerTapGroup,
+                                                  child: FocusScope(
+                                                    canRequestFocus: false,
+                                                    child: SkillMenu(
+                                                      items: items,
+                                                      hasSkills:
+                                                          skills.isNotEmpty,
+                                                      selectedIndex: selected,
+                                                      onSelect: _insertSkill,
+                                                      onOpenSettings: () =>
+                                                          _openSettingsRoute(
+                                                            widget
+                                                                .onOpenSkillsSettings,
+                                                          ),
+                                                      onCreate: () =>
+                                                          _openSettingsRoute(
+                                                            widget
+                                                                .onCreateSkill,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  // ZH
-                  // 录音 / 识别期间隐藏输入卡，让浮层渐变铺满底部（参照官方）。
-                  //
-                  // EN
-                  // Hide composer during recording / recognition so overlay fades over bottom (official app).
-                  Visibility(
-                    visible: !speech.voiceBusy,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    maintainSize: true,
-                    child: composer,
-                  ),
-                ],
+                    // ZH
+                    // 录音 / 识别期间隐藏输入卡，让浮层渐变铺满底部（参照官方）。
+                    //
+                    // EN
+                    // Hide composer during recording / recognition so overlay fades over bottom (official app).
+                    Visibility(
+                      visible: !speech.voiceBusy,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      maintainSize: true,
+                      child: composer,
+                    ),
+                  ],
+                ),
               ),
               const Positioned(
                 left: 0,
@@ -1032,11 +1284,7 @@ class _ErrorBanner extends StatelessWidget {
               label: l10n.close,
               child: ShadIconButton.ghost(
                 onPressed: onDismiss,
-                icon: Icon(
-                  LucideIcons.x,
-                  size: 18,
-                  color: colors.destructive,
-                ),
+                icon: Icon(LucideIcons.x, size: 18, color: colors.destructive),
                 width: 40,
                 height: 40,
                 padding: EdgeInsets.zero,

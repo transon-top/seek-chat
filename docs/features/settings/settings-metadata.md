@@ -1,12 +1,12 @@
 # 设置与用户元信息
 
-状态：已实现 · 最后核对：2026-11-26
-适用：SeekChat `0.5.0+1` · 数据库 `schemaVersion 2` · 归档格式 `3`
+状态：已实现 · 最后核对：2026-12-14
+适用：SeekChat `0.5.0+1` · 数据库 `schemaVersion 3` · 归档格式 `3`
 
 ## 1. 范围与入口
 
 独立的设置路由与随消息请求发送的用户元信息。
-包含主题、字体大小、语言、所在地、朗读音色、麦克风权限与 API Key。
+包含主题、字体大小、语言、所在地、朗读音色、麦克风权限、技能与 API Key。
 
 入口：
 
@@ -22,8 +22,10 @@
 - 所有设置页顶部为居中标题与左侧圆形返回按钮；宽屏内容最大 640 居中。
 - 设置根页分三组导航：
   - 账户：API Key、数据管理；
-  - 应用：语言、外观、字体大小、位置信息；
+  - 应用：个性化、语言、外观、字体大小、位置信息；
   - 语音：朗读音色、麦克风权限。
+- 个性化页当前只有「技能」一行；技能列表、新建 / 编辑 / 删除与校验见
+  [输入区技能](../input/skills.md)。
 - 行右侧显示当前值（语言、外观、朗读音色、麦克风权限）与箭头；子页与
   菜单入口在下一层路由打开。
 - 语言与外观使用居中单选弹窗，点「确认」才生效；点遮罩或返回键取消。
@@ -131,12 +133,13 @@
 | `speech.micRequested` | bool | `false` | 区分未请求与已拒绝 |
 | `chat.thinking` | bool | `false` | 深度思考开关 |
 | `chat.search` | bool | `false` | 智能搜索开关 |
+| `skills.library` | JSON `{"v":1,"skills":[...]}` | 空 | 技能库；损坏降级为空 |
 
 - API Key 存在 `flutter_secure_storage`：iOS 使用
   `first_unlock_this_device`；Android 使用默认密码套件，不启用生物识别。
 - Android `allowBackup="false"`。
 - 导入历史保留全部设置与 Key，不导入归档内的设置。
-- 数据库 `schemaVersion 2`；归档格式 `3`。
+- 数据库 `schemaVersion 3`；归档格式 `3`。
 
 ## 5. 已知限制
 
@@ -153,6 +156,7 @@
 
 - `test/features/settings/settings_page_test.dart`：分组导航、外观与语言弹窗的
   确认 / 取消、Key、位置信息、朗读音色 Sheet、麦克风权限与持久化。
+- `test/features/settings/settings_skills_test.dart`：技能列表、空态、CRUD、校验与删除确认。
 - `test/features/settings/font_size_section_test.dart`：跟随系统、七档、联动与落盘。
 - `test/features/chat/composer_text_scale_test.dart`：大字号下输入区不裁切。
 - `test/app/theme_test.dart`：浅深主题、状态栏与中文行高。
@@ -169,4 +173,4 @@
 - [输入区与附件](../input/composer-attachments.md)
 - [历史导入导出](history-archive.md)
 - [`GLOSSARY.md`](../../../GLOSSARY.md)：User Metadata、Latest Reminder、
-  Key Prompt、Template Text
+  Key Prompt、Template Text、Skill

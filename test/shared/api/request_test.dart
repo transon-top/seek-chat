@@ -22,6 +22,7 @@ AssistantMessage assistant(
   StopReason? stopReason = StopReason.endTurn,
   List<ReplyBlock>? blocks,
   String? latestReminder,
+  String? skillSnapshot,
   bool prefix = true,
 }) =>
     AssistantMessage(
@@ -31,6 +32,7 @@ AssistantMessage assistant(
       stopReason: stopReason,
       blocks: blocks ?? [TextBlock(text: text)],
       latestReminder: latestReminder,
+      skillSnapshot: skillSnapshot,
       prefix: prefix,
     );
 
@@ -798,6 +800,90 @@ void main() {
       );
 
       expect(replyThinkingSeconds(reply), isNull);
+    });
+  });
+
+  group('skill injection', () {
+    const snapshot =
+        '{"v":1,"skills":[{"name":"translate","instruction":"翻译成英文。"}]}';
+
+    test('expands matched current-turn tokens before the original text', () {
+      final json = buildMessageRequest(
+        history: const [],
+        question: user('u1', '/translate hello'),
+        thinking: false,
+        search: false,
+        skillSnapshot: snapshot,
+      ).toJson();
+      final content = (json['messages'] as List).single['content'] as String;
+      expect(content, contains('<skill name="translate">\n翻译成英文。\n</skill>'));
+      expect(content, endsWith('\n\n/translate hello'));
+    });
+
+    test('replays each history round with its own reply snapshot', () {
+      final history = [
+        user('u1', '/translate first'),
+        assistant('a1', 'one', skillSnapshot: snapshot),
+        user('u2', '/translate second'),
+        assistant('a2', 'two'),
+      ];
+      final messages =
+          buildMessageRequest(
+                history: history,
+                question: user('u3', '/translate third'),
+                thinking: false,
+                search: false,
+                skillSnapshot: snapshot,
+              ).toJson()['messages']
+              as List;
+      expect(messages[0]['content'], contains('翻译成英文。'));
+      expect(messages[2]['content'], '/translate second');
+      expect(messages[4]['content'], contains('翻译成英文。'));
+    });
+
+    test('falls back to original text without snapshot, corrupt snapshot or unknown token', () {
+      final json = buildMessageRequest(
+        history: [
+          user('u1', '/translate old'),
+          assistant('a1', 'old', skillSnapshot: '{bad'),
+        ],
+        question: user('u2', '/missing new'),
+        thinking: false,
+        search: false,
+        skillSnapshot: snapshot,
+      ).toJson();
+      final messages = json['messages'] as List;
+      expect(messages[0]['content'], '/translate old');
+      expect(messages[2]['content'], '/missing new');
+    });
+
+    test('keeps file blocks first when expanding skill text', () {
+      final json = buildMessageRequest(
+        history: const [],
+        question: user(
+          'u1',
+          '/translate hello',
+          attachments: const [
+            Attachment(
+              id: 'f1',
+              name: 'a.png',
+              size: 1,
+              isImage: true,
+              serverId: 'file_1',
+            ),
+          ],
+        ),
+        thinking: false,
+        search: false,
+        skillSnapshot: snapshot,
+      ).toJson();
+      final content = (json['messages'] as List).single['content'] as List;
+      expect(content[0], {
+        'type': 'image',
+        'source': {'type': 'file', 'file_id': 'file_1'},
+      });
+      expect(content[1]['text'], contains('翻译成英文。'));
+      expect(content[1]['text'], endsWith('\n\n/translate hello'));
     });
   });
 }

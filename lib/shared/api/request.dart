@@ -1,5 +1,6 @@
 import '../models/reply_rules.dart';
 import '../models/json.dart';
+import '../models/skill_snapshot.dart';
 import '../models/types.dart';
 
 const String deepSeekSystemPrompt = '该助手为DeepSeek，由深度求索公司创造。';
@@ -138,6 +139,7 @@ CreateMessageRequest buildMessageRequest({
   required bool search,
   AssistantMessage? prefix,
   String? latestReminder,
+  String? skillSnapshot,
   bool titleEnabled = false,
   ChatModel model = ChatModel.deepseekFlash,
 }) {
@@ -155,7 +157,7 @@ CreateMessageRequest buildMessageRequest({
   }
 
   for (final (userMessage, reply) in contextRounds(history)) {
-    final userParam = _userParam(userMessage);
+    final userParam = _userParam(userMessage, reply.skillSnapshot);
     // ZH
     // 既无文本也无服务端文件的提问整轮不发送。
     //
@@ -168,7 +170,7 @@ CreateMessageRequest buildMessageRequest({
   }
 
   appendReminder(latestReminder);
-  messages.add(_userParam(question));
+  messages.add(_userParam(question, skillSnapshot));
 
   if (prefix != null && prefix.prefix) {
     final content =
@@ -223,8 +225,8 @@ Iterable<(UserMessage, AssistantMessage)> contextRounds(
   }
 }
 
-UserParam _userParam(UserMessage message) => UserParam(
-      text: message.text,
+UserParam _userParam(UserMessage message, String? skillSnapshot) => UserParam(
+      text: expandSkillText(message.text, SkillSnapshot.decode(skillSnapshot)),
       files: [
         for (final attachment in message.attachments)
           if (attachment.serverId != null)

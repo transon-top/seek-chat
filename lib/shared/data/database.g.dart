@@ -545,6 +545,17 @@ class $MessagesTable extends Messages
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _skillSnapshotMeta = const VerificationMeta(
+    'skillSnapshot',
+  );
+  @override
+  late final GeneratedColumn<String> skillSnapshot = GeneratedColumn<String>(
+    'skill_snapshot',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _prefixMeta = const VerificationMeta('prefix');
   @override
   late final GeneratedColumn<bool> prefix = GeneratedColumn<bool>(
@@ -631,6 +642,7 @@ class $MessagesTable extends Messages
     thinking,
     search,
     latestReminder,
+    skillSnapshot,
     prefix,
     status,
     stopReason,
@@ -725,6 +737,15 @@ class $MessagesTable extends Messages
         latestReminder.isAcceptableOrUnknown(
           data['latest_reminder']!,
           _latestReminderMeta,
+        ),
+      );
+    }
+    if (data.containsKey('skill_snapshot')) {
+      context.handle(
+        _skillSnapshotMeta,
+        skillSnapshot.isAcceptableOrUnknown(
+          data['skill_snapshot']!,
+          _skillSnapshotMeta,
         ),
       );
     }
@@ -826,6 +847,10 @@ class $MessagesTable extends Messages
         DriftSqlType.string,
         data['${effectivePrefix}latest_reminder'],
       ),
+      skillSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}skill_snapshot'],
+      ),
       prefix: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}prefix'],
@@ -875,6 +900,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final bool? thinking;
   final bool? search;
   final String? latestReminder;
+  final String? skillSnapshot;
   final bool? prefix;
   final String? status;
   final String? stopReason;
@@ -894,6 +920,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     this.thinking,
     this.search,
     this.latestReminder,
+    this.skillSnapshot,
     this.prefix,
     this.status,
     this.stopReason,
@@ -929,6 +956,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     }
     if (!nullToAbsent || latestReminder != null) {
       map['latest_reminder'] = Variable<String>(latestReminder);
+    }
+    if (!nullToAbsent || skillSnapshot != null) {
+      map['skill_snapshot'] = Variable<String>(skillSnapshot);
     }
     if (!nullToAbsent || prefix != null) {
       map['prefix'] = Variable<bool>(prefix);
@@ -981,6 +1011,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       latestReminder: latestReminder == null && nullToAbsent
           ? const Value.absent()
           : Value(latestReminder),
+      skillSnapshot: skillSnapshot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(skillSnapshot),
       prefix: prefix == null && nullToAbsent
           ? const Value.absent()
           : Value(prefix),
@@ -1022,6 +1055,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       thinking: serializer.fromJson<bool?>(json['thinking']),
       search: serializer.fromJson<bool?>(json['search']),
       latestReminder: serializer.fromJson<String?>(json['latestReminder']),
+      skillSnapshot: serializer.fromJson<String?>(json['skillSnapshot']),
       prefix: serializer.fromJson<bool?>(json['prefix']),
       status: serializer.fromJson<String?>(json['status']),
       stopReason: serializer.fromJson<String?>(json['stopReason']),
@@ -1046,6 +1080,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'thinking': serializer.toJson<bool?>(thinking),
       'search': serializer.toJson<bool?>(search),
       'latestReminder': serializer.toJson<String?>(latestReminder),
+      'skillSnapshot': serializer.toJson<String?>(skillSnapshot),
       'prefix': serializer.toJson<bool?>(prefix),
       'status': serializer.toJson<String?>(status),
       'stopReason': serializer.toJson<String?>(stopReason),
@@ -1068,6 +1103,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     Value<bool?> thinking = const Value.absent(),
     Value<bool?> search = const Value.absent(),
     Value<String?> latestReminder = const Value.absent(),
+    Value<String?> skillSnapshot = const Value.absent(),
     Value<bool?> prefix = const Value.absent(),
     Value<String?> status = const Value.absent(),
     Value<String?> stopReason = const Value.absent(),
@@ -1091,6 +1127,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     latestReminder: latestReminder.present
         ? latestReminder.value
         : this.latestReminder,
+    skillSnapshot: skillSnapshot.present
+        ? skillSnapshot.value
+        : this.skillSnapshot,
     prefix: prefix.present ? prefix.value : this.prefix,
     status: status.present ? status.value : this.status,
     stopReason: stopReason.present ? stopReason.value : this.stopReason,
@@ -1118,6 +1157,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       latestReminder: data.latestReminder.present
           ? data.latestReminder.value
           : this.latestReminder,
+      skillSnapshot: data.skillSnapshot.present
+          ? data.skillSnapshot.value
+          : this.skillSnapshot,
       prefix: data.prefix.present ? data.prefix.value : this.prefix,
       status: data.status.present ? data.status.value : this.status,
       stopReason: data.stopReason.present
@@ -1146,6 +1188,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('thinking: $thinking, ')
           ..write('search: $search, ')
           ..write('latestReminder: $latestReminder, ')
+          ..write('skillSnapshot: $skillSnapshot, ')
           ..write('prefix: $prefix, ')
           ..write('status: $status, ')
           ..write('stopReason: $stopReason, ')
@@ -1170,6 +1213,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     thinking,
     search,
     latestReminder,
+    skillSnapshot,
     prefix,
     status,
     stopReason,
@@ -1193,6 +1237,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.thinking == this.thinking &&
           other.search == this.search &&
           other.latestReminder == this.latestReminder &&
+          other.skillSnapshot == this.skillSnapshot &&
           other.prefix == this.prefix &&
           other.status == this.status &&
           other.stopReason == this.stopReason &&
@@ -1214,6 +1259,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<bool?> thinking;
   final Value<bool?> search;
   final Value<String?> latestReminder;
+  final Value<String?> skillSnapshot;
   final Value<bool?> prefix;
   final Value<String?> status;
   final Value<String?> stopReason;
@@ -1234,6 +1280,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.thinking = const Value.absent(),
     this.search = const Value.absent(),
     this.latestReminder = const Value.absent(),
+    this.skillSnapshot = const Value.absent(),
     this.prefix = const Value.absent(),
     this.status = const Value.absent(),
     this.stopReason = const Value.absent(),
@@ -1255,6 +1302,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.thinking = const Value.absent(),
     this.search = const Value.absent(),
     this.latestReminder = const Value.absent(),
+    this.skillSnapshot = const Value.absent(),
     this.prefix = const Value.absent(),
     this.status = const Value.absent(),
     this.stopReason = const Value.absent(),
@@ -1279,6 +1327,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Expression<bool>? thinking,
     Expression<bool>? search,
     Expression<String>? latestReminder,
+    Expression<String>? skillSnapshot,
     Expression<bool>? prefix,
     Expression<String>? status,
     Expression<String>? stopReason,
@@ -1300,6 +1349,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       if (thinking != null) 'thinking': thinking,
       if (search != null) 'search': search,
       if (latestReminder != null) 'latest_reminder': latestReminder,
+      if (skillSnapshot != null) 'skill_snapshot': skillSnapshot,
       if (prefix != null) 'prefix': prefix,
       if (status != null) 'status': status,
       if (stopReason != null) 'stop_reason': stopReason,
@@ -1323,6 +1373,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Value<bool?>? thinking,
     Value<bool?>? search,
     Value<String?>? latestReminder,
+    Value<String?>? skillSnapshot,
     Value<bool?>? prefix,
     Value<String?>? status,
     Value<String?>? stopReason,
@@ -1344,6 +1395,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       thinking: thinking ?? this.thinking,
       search: search ?? this.search,
       latestReminder: latestReminder ?? this.latestReminder,
+      skillSnapshot: skillSnapshot ?? this.skillSnapshot,
       prefix: prefix ?? this.prefix,
       status: status ?? this.status,
       stopReason: stopReason ?? this.stopReason,
@@ -1391,6 +1443,9 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     if (latestReminder.present) {
       map['latest_reminder'] = Variable<String>(latestReminder.value);
     }
+    if (skillSnapshot.present) {
+      map['skill_snapshot'] = Variable<String>(skillSnapshot.value);
+    }
     if (prefix.present) {
       map['prefix'] = Variable<bool>(prefix.value);
     }
@@ -1432,6 +1487,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
           ..write('thinking: $thinking, ')
           ..write('search: $search, ')
           ..write('latestReminder: $latestReminder, ')
+          ..write('skillSnapshot: $skillSnapshot, ')
           ..write('prefix: $prefix, ')
           ..write('status: $status, ')
           ..write('stopReason: $stopReason, ')
@@ -2567,6 +2623,7 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   Value<bool?> thinking,
   Value<bool?> search,
   Value<String?> latestReminder,
+  Value<String?> skillSnapshot,
   Value<bool?> prefix,
   Value<String?> status,
   Value<String?> stopReason,
@@ -2588,6 +2645,7 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<bool?> thinking,
   Value<bool?> search,
   Value<String?> latestReminder,
+  Value<String?> skillSnapshot,
   Value<bool?> prefix,
   Value<String?> status,
   Value<String?> stopReason,
@@ -2700,6 +2758,11 @@ class $$MessagesTableFilterComposer
 
   ColumnFilters<String> get latestReminder => $composableBuilder(
     column: $table.latestReminder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get skillSnapshot => $composableBuilder(
+    column: $table.skillSnapshot,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2846,6 +2909,11 @@ class $$MessagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get skillSnapshot => $composableBuilder(
+    column: $table.skillSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get prefix => $composableBuilder(
     column: $table.prefix,
     builder: (column) => ColumnOrderings(column),
@@ -2947,6 +3015,11 @@ class $$MessagesTableAnnotationComposer
 
   GeneratedColumn<String> get latestReminder => $composableBuilder(
     column: $table.latestReminder,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get skillSnapshot => $composableBuilder(
+    column: $table.skillSnapshot,
     builder: (column) => column,
   );
 
@@ -3064,6 +3137,7 @@ class $$MessagesTableTableManager
                 Value<bool?> thinking = const Value.absent(),
                 Value<bool?> search = const Value.absent(),
                 Value<String?> latestReminder = const Value.absent(),
+                Value<String?> skillSnapshot = const Value.absent(),
                 Value<bool?> prefix = const Value.absent(),
                 Value<String?> status = const Value.absent(),
                 Value<String?> stopReason = const Value.absent(),
@@ -3084,6 +3158,7 @@ class $$MessagesTableTableManager
                 thinking: thinking,
                 search: search,
                 latestReminder: latestReminder,
+                skillSnapshot: skillSnapshot,
                 prefix: prefix,
                 status: status,
                 stopReason: stopReason,
@@ -3106,6 +3181,7 @@ class $$MessagesTableTableManager
                 Value<bool?> thinking = const Value.absent(),
                 Value<bool?> search = const Value.absent(),
                 Value<String?> latestReminder = const Value.absent(),
+                Value<String?> skillSnapshot = const Value.absent(),
                 Value<bool?> prefix = const Value.absent(),
                 Value<String?> status = const Value.absent(),
                 Value<String?> stopReason = const Value.absent(),
@@ -3126,6 +3202,7 @@ class $$MessagesTableTableManager
                 thinking: thinking,
                 search: search,
                 latestReminder: latestReminder,
+                skillSnapshot: skillSnapshot,
                 prefix: prefix,
                 status: status,
                 stopReason: stopReason,

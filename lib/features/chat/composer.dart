@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -45,6 +46,8 @@ class Composer extends StatelessWidget {
     required this.onVoicePointerCancel,
     required this.onVoiceCancelArmed,
     required this.onVoiceCancel,
+    this.inputFormatters,
+    this.inputGroupId,
   }) : assert(
          !showKeyPrompt || onKeyPrompt != null,
          'The Key Prompt must be tappable.',
@@ -81,6 +84,20 @@ class Composer extends StatelessWidget {
   final VoidCallback onVoicePointerCancel;
   final ValueChanged<bool> onVoiceCancelArmed;
   final VoidCallback onVoiceCancel;
+
+  /// ZH
+  /// 输入框 formatter（如技能 token 原子删除）；默认不附加。
+  ///
+  /// EN
+  /// Composer input formatters (e.g. skill token atomic deletion); none by default.
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// ZH
+  /// 与技能菜单共享的点击区域分组，点击菜单不使输入框失焦。
+  ///
+  /// EN
+  /// Tap-region group shared with the skill menu so tapping it does not unfocus the input.
+  final Object? inputGroupId;
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +162,8 @@ class Composer extends StatelessWidget {
                       // Official app narrow composer is about 1.25 lines; start at one line and grow.
                       minLines: 1,
                       maxLines: 5,
+                      inputFormatters: inputFormatters,
+                      groupId: inputGroupId,
                       padding: EdgeInsets.zero,
                       decoration: ShadDecoration.none,
                       style: TextStyle(

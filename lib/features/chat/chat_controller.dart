@@ -13,7 +13,9 @@ import '../../shared/data/chat_repository.dart';
 import '../../shared/logging.dart';
 import '../../shared/models/latest_reminder.dart';
 import '../../shared/models/reply_rules.dart';
+import '../../shared/models/skill_snapshot.dart';
 import '../../shared/models/types.dart';
+import '../../shared/prefs/skills_store.dart';
 import '../../shared/prefs/user_metadata_store.dart';
 import '../../shared/security/api_key_store.dart';
 import 'upload_tasks.dart';
@@ -223,10 +225,7 @@ class ChatController extends Notifier<ChatState> {
         search: search,
       );
       final view = await _repository.loadConversation(sessionId);
-      state = state.copyWith(
-        messages: view.messages,
-        versions: view.versions,
-      );
+      state = state.copyWith(messages: view.messages, versions: view.versions);
       submitted = true;
       // ZH
       // 已完成的上传任务只在发送前有用；serverId 已随消息落库。
@@ -283,10 +282,7 @@ class ChatController extends Notifier<ChatState> {
         search: search,
       );
       final view = await _repository.loadConversation(sessionId);
-      state = state.copyWith(
-        messages: view.messages,
-        versions: view.versions,
-      );
+      state = state.copyWith(messages: view.messages, versions: view.versions);
 
       await _stream(
         reply: fresh,
@@ -296,6 +292,8 @@ class ChatController extends Notifier<ChatState> {
         thinking: thinking,
         search: search,
         titleEnabled: state.title.isEmpty,
+        skillSnapshot: reply.skillSnapshot,
+        generateSkillSnapshot: false,
       );
     } on Object catch (error) {
       _recordError(error);
@@ -330,6 +328,17 @@ class ChatController extends Notifier<ChatState> {
       if (apiKey == null) return false;
       if (_cancelled) return false;
 
+      final index = state.messages.indexWhere((item) => item.id == message.id);
+      final previousReply = index >= 0 && index + 1 < state.messages.length
+          ? state.messages[index + 1]
+          : null;
+      final mergedSnapshot = mergeEditedSkillSnapshot(
+        text: trimmed,
+        previousSource: previousReply is AssistantMessage
+            ? previousReply.skillSnapshot
+            : null,
+        skills: ref.read(skillsProvider),
+      );
       final (question, reply) = await _repository.editUserMessage(
         sessionId: sessionId,
         originalMessageId: message.id,
@@ -337,12 +346,10 @@ class ChatController extends Notifier<ChatState> {
         model: ChatModel.deepseekFlash,
         thinking: thinking,
         search: search,
+        skillSnapshot: mergedSnapshot?.encode(),
       );
       final view = await _repository.loadConversation(sessionId);
-      state = state.copyWith(
-        messages: view.messages,
-        versions: view.versions,
-      );
+      state = state.copyWith(messages: view.messages, versions: view.versions);
       submitted = true;
 
       await _stream(
@@ -353,6 +360,8 @@ class ChatController extends Notifier<ChatState> {
         thinking: thinking,
         search: search,
         titleEnabled: state.title.isEmpty,
+        skillSnapshot: mergedSnapshot?.encode(),
+        generateSkillSnapshot: false,
       );
     } on Object catch (error) {
       _recordError(error);
@@ -372,10 +381,7 @@ class ChatController extends Notifier<ChatState> {
   /// show it settled as `stopped` on load.
   Future<void> selectVersion(String messageId) async {
     if (state.busy || !state.versions.containsKey(messageId)) return;
-    await _repository.selectVersion(
-      sessionId: sessionId,
-      messageId: messageId,
-    );
+    await _repository.selectVersion(sessionId: sessionId, messageId: messageId);
     if (!ref.mounted || state.busy) return;
     final view = await _repository.loadConversation(
       sessionId,
@@ -425,6 +431,8 @@ class ChatController extends Notifier<ChatState> {
         prefix: reply,
         latestReminder: reply.latestReminder,
         generateSnapshot: false,
+        skillSnapshot: reply.skillSnapshot,
+        generateSkillSnapshot: false,
         titleEnabled: state.title.isEmpty,
         model: reply.model ?? ChatModel.deepseekFlash,
       );
@@ -471,6 +479,7 @@ class ChatController extends Notifier<ChatState> {
         thinking: reply.thinking ?? thinking,
         search: reply.search ?? search,
         titleEnabled: state.title.isEmpty,
+        skillSnapshot: reply.skillSnapshot,
         model: reply.model ?? ChatModel.deepseekFlash,
       );
     } on Object catch (error) {
@@ -549,6 +558,8 @@ class ChatController extends Notifier<ChatState> {
     AssistantMessage? prefix,
     String? latestReminder,
     bool generateSnapshot = true,
+    String? skillSnapshot,
+    bool generateSkillSnapshot = true,
     ChatModel model = ChatModel.deepseekFlash,
   }) async {
     final abort = _abort ?? Completer<void>();
@@ -572,13 +583,17 @@ class ChatController extends Notifier<ChatState> {
           prefix: prefix,
           latestReminder: latestReminder,
           generateSnapshot: generateSnapshot,
+          skillSnapshot: skillSnapshot,
+          generateSkillSnapshot: generateSkillSnapshot,
           model: model,
         );
-        if (prepared.latestReminder != reply.latestReminder) {
+        if (prepared.latestReminder != reply.latestReminder ||
+            prepared.skillSnapshot != reply.skillSnapshot) {
           reply = _copyReply(
             reply,
             status: reply.status,
             latestReminder: prepared.latestReminder,
+            skillSnapshot: prepared.skillSnapshot,
           );
           _replace(reply);
         }
@@ -648,7 +663,13 @@ class ChatController extends Notifier<ChatState> {
   /// database messages. New replies generate and persist this round's Latest
   /// Reminder after uploads complete; continuation reuses the prior snapshot
   /// (`user-metadata.md` §4).
-  Future<({CreateMessageRequest request, String? latestReminder})>
+  Future<
+    ({
+      CreateMessageRequest request,
+      String? latestReminder,
+      String? skillSnapshot,
+    })
+  >
   _prepareRequest({
     required String replyId,
     required String questionId,
@@ -659,6 +680,8 @@ class ChatController extends Notifier<ChatState> {
     AssistantMessage? prefix,
     String? latestReminder,
     required bool generateSnapshot,
+    String? skillSnapshot,
+    bool generateSkillSnapshot = true,
     ChatModel model = ChatModel.deepseekFlash,
   }) async {
     await _ensureAttachments(questionId: questionId, apiKey: apiKey);
@@ -679,6 +702,16 @@ class ChatController extends Notifier<ChatState> {
     if (question is! UserMessage) {
       throw StateError('message $questionId is not a user message');
     }
+    var skillSnapshotJson = skillSnapshot;
+    if (generateSkillSnapshot && skillSnapshotJson == null) {
+      skillSnapshotJson = resolveSkillSnapshot(
+        text: question.text,
+        skills: ref.read(skillsProvider),
+      )?.encode();
+    }
+    if (skillSnapshotJson != null) {
+      await _repository.setSkillSnapshot(replyId, skillSnapshotJson);
+    }
     return (
       request: buildMessageRequest(
         history: path.sublist(0, index),
@@ -687,10 +720,12 @@ class ChatController extends Notifier<ChatState> {
         search: search,
         prefix: prefix,
         latestReminder: snapshot,
+        skillSnapshot: skillSnapshotJson,
         titleEnabled: titleEnabled,
         model: model,
       ),
       latestReminder: snapshot,
+      skillSnapshot: skillSnapshotJson,
     );
   }
 
@@ -963,6 +998,7 @@ class ChatController extends Notifier<ChatState> {
     thinking: base.thinking,
     search: base.search,
     latestReminder: base.latestReminder,
+    skillSnapshot: base.skillSnapshot,
     prefix: accumulator.prefix,
     stopReason: accumulator.stopReason,
     stopDetails: accumulator.stopDetails,
@@ -975,6 +1011,7 @@ class ChatController extends Notifier<ChatState> {
     required ReplyStatus status,
     bool clearError = false,
     String? latestReminder,
+    String? skillSnapshot,
   }) => AssistantMessage(
     id: base.id,
     parentId: base.parentId,
@@ -986,6 +1023,7 @@ class ChatController extends Notifier<ChatState> {
     thinking: base.thinking,
     search: base.search,
     latestReminder: latestReminder ?? base.latestReminder,
+    skillSnapshot: skillSnapshot ?? base.skillSnapshot,
     prefix: base.prefix,
     stopReason: base.stopReason,
     stopDetails: base.stopDetails,

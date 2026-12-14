@@ -762,4 +762,105 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scrollToBottom => '回到底部';
+
+  @override
+  String get settingsPersonalization => '个性化';
+
+  @override
+  String get settingsSkills => '技能';
+
+  @override
+  String get skillsEmptyTitle => '还没有技能';
+
+  @override
+  String get skillsEmptyBody => '创建一个技能，在输入框输入 /名称 即可使用。';
+
+  @override
+  String get skillsCreate => '新建技能';
+
+  @override
+  String get skillsEditTitle => '编辑技能';
+
+  @override
+  String get skillsNewTitle => '新建技能';
+
+  @override
+  String get skillName => '名称';
+
+  @override
+  String get skillNameHint => '小写字母、数字和连字符';
+
+  @override
+  String get skillNameEmpty => '请输入技能名称';
+
+  @override
+  String skillNameTooLong(int count) {
+    return '名称最多 $count 个字符';
+  }
+
+  @override
+  String get skillNameInvalid => '名称只能使用小写字母、数字和连字符，且不能以连字符开头或结尾';
+
+  @override
+  String get skillNameReserved => '该名称为保留名称';
+
+  @override
+  String get skillNameDuplicate => '已有同名技能';
+
+  @override
+  String get skillDescriptionLabel => '描述';
+
+  @override
+  String get skillDescriptionEmpty => '请输入描述';
+
+  @override
+  String skillDescriptionTooLong(int count) {
+    return '描述最多 $count 个字符';
+  }
+
+  @override
+  String get skillInstructionLabel => '指令';
+
+  @override
+  String get skillInstructionHint => '发送含 /name 的消息时，这段内容会提供给模型';
+
+  @override
+  String get skillInstructionEmpty => '请输入指令';
+
+  @override
+  String skillInstructionTooLong(int count) {
+    return '指令最多 $count 个字符';
+  }
+
+  @override
+  String get skillPreview => '在消息中显示为 /name';
+
+  @override
+  String get skillDelete => '删除技能';
+
+  @override
+  String get skillDeleteTitle => '删除技能？';
+
+  @override
+  String get skillDeleteBody => '删除后，已发送消息中的技能快照仍会保留。';
+
+  @override
+  String get skillMenuTitle => '技能';
+
+  @override
+  String get skillMenuEmpty => '还没有技能';
+
+  @override
+  String get skillMenuNoMatch => '没有匹配的技能';
+
+  @override
+  String get skillMenuCreate => '去创建';
+
+  @override
+  String get skillMenuSettings => '管理技能';
+
+  @override
+  String skillMenuInsert(String name) {
+    return '插入技能 $name';
+  }
 }

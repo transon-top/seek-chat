@@ -328,5 +328,64 @@
   "settingsMicDenied": "已拒绝",
   "settingsSpeechDescription": "语音输入需要麦克风权限；朗读不需要。v1 只在前台工作。",
   "settingsOpenSystemSettings": "打开系统设置",
-  "scrollToBottom": "回到底部"
+  "scrollToBottom": "回到底部",
+  "settingsPersonalization": "个性化",
+  "settingsSkills": "技能",
+  "skillsEmptyTitle": "还没有技能",
+  "skillsEmptyBody": "创建一个技能，在输入框输入 /名称 即可使用。",
+  "skillsCreate": "新建技能",
+  "skillsEditTitle": "编辑技能",
+  "skillsNewTitle": "新建技能",
+  "skillName": "名称",
+  "skillNameHint": "小写字母、数字和连字符",
+  "skillNameEmpty": "请输入技能名称",
+  "skillNameTooLong": "名称最多 {count} 个字符",
+  "@skillNameTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillNameInvalid": "名称只能使用小写字母、数字和连字符，且不能以连字符开头或结尾",
+  "skillNameReserved": "该名称为保留名称",
+  "skillNameDuplicate": "已有同名技能",
+  "skillDescriptionLabel": "描述",
+  "skillDescriptionEmpty": "请输入描述",
+  "skillDescriptionTooLong": "描述最多 {count} 个字符",
+  "@skillDescriptionTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillInstructionLabel": "指令",
+  "skillInstructionHint": "发送含 /name 的消息时，这段内容会提供给模型",
+  "skillInstructionEmpty": "请输入指令",
+  "skillInstructionTooLong": "指令最多 {count} 个字符",
+  "@skillInstructionTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPreview": "在消息中显示为 /name",
+  "skillDelete": "删除技能",
+  "skillDeleteTitle": "删除技能？",
+  "skillDeleteBody": "删除后，已发送消息中的技能快照仍会保留。",
+  "skillMenuTitle": "技能",
+  "skillMenuEmpty": "还没有技能",
+  "skillMenuNoMatch": "没有匹配的技能",
+  "skillMenuCreate": "去创建",
+  "skillMenuSettings": "管理技能",
+  "skillMenuInsert": "插入技能 {name}",
+  "@skillMenuInsert": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

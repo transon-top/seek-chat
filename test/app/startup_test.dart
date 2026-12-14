@@ -582,16 +582,28 @@ void main() {
         root_message_id TEXT
       )
     ''');
+    check.execute('''
+      CREATE TABLE messages (
+        id TEXT PRIMARY KEY NOT NULL
+      )
+    ''');
     check.close();
 
     final second = AppDatabase(NativeDatabase(file));
     await second.select(second.sessions).get();
     final version = await second.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 2);
+    expect(version.data.values.first, 3);
     final columns = await second
         .customSelect('PRAGMA table_info(sessions)')
         .get();
     expect(columns.map((row) => row.data['name']), contains('pinned'));
+    final messageColumns = await second
+        .customSelect('PRAGMA table_info(messages)')
+        .get();
+    expect(
+      messageColumns.map((row) => row.data['name']),
+      contains('skill_snapshot'),
+    );
     await second.close();
   });
 }

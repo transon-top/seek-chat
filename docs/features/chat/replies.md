@@ -1,7 +1,7 @@
 # 聊天与回复
 
-状态：已实现 · 最后核对：2026-11-23
-适用：SeekChat `0.5.0+1` · 数据库 `schemaVersion 2`
+状态：已实现 · 最后核对：2026-12-14
+适用：SeekChat `0.5.0+1` · 数据库 `schemaVersion 3`
 
 ## 1. 范围与入口
 
@@ -25,7 +25,8 @@
 - 发送时按当前开关快照本轮的 `thinking`（深度思考）与 `search`（智能搜索）；
   此后的开关变化不影响已创建的回复。
 - 创建 assistant 行，状态 `pending`，块列表为空；会话 `updated_at` 前移。
-- 请求发出前补齐本轮附件并生成 `latest_reminder` 快照。
+- 请求发出前补齐本轮附件并生成 `latest_reminder` 快照；同时从当前技能库解析本轮
+  `/name` token，写入 `skill_snapshot`（见 [输入区技能](../input/skills.md)）。
 - 收到任意已识别的流事件后进入 `streaming`；正常结束 `done`，用户停止
   `stopped`，请求或流出错 `error`。
 - 流式期间只在内存合并增量，界面按帧刷新；不逐 token 写库。
@@ -42,7 +43,7 @@
 
 - 入口：助手回复操作条。生成中与拒答时不可用。
 - 在同一 user 消息下新增 assistant 版本，并选中新版本；旧回答及其子树保留。
-- 新版本重新生成本轮 `latest_reminder` 快照。
+- 新版本重新生成本轮 `latest_reminder` 快照；技能快照复制原回复，不按当前技能库重解析。
 
 ### 2.4 编辑提问
 
@@ -51,6 +52,8 @@
   user 版本并复制附件关联，再插入新的 assistant 回复；旧子树保留。
 - 编辑根提问时更新 `sessions.root_message_id`；编辑非根提问时更新父节点的
   `selected_child_id`。
+- 编辑后重新发送时按新文本确定技能快照：仍存在的 token 复用原回复快照条目，
+  新增 token 从当前技能库解析，移除的 token 丢弃。
 
 ### 2.5 续写
 
@@ -63,8 +66,8 @@
 - 状态为 `stopped`，或 `done` 且 `stop_reason` 为 `max_tokens`；
 - 是当前可见路径的最后一条 assistant。
 
-续写沿用原回复的 `model`、`thinking`、`search` 与 `latest_reminder` 快照，
-并把会话 `updated_at` 前移。
+续写沿用原回复的 `model`、`thinking`、`search`、`latest_reminder` 与
+`skill_snapshot` 快照，并把会话 `updated_at` 前移。
 
 ### 2.6 分支与版本切换
 
@@ -127,6 +130,7 @@ drift 四表：`sessions`、`messages`、`attachments`、`message_attachments`�
 | `messages` | `parent_id` / `selected_child_id` | 分支树与当前选择 |
 | `messages` | `thinking` / `search` | 回复创建时的开关快照 |
 | `messages` | `latest_reminder` | 本轮系统信息快照 |
+| `messages` | `skill_snapshot` | 本轮技能正文快照（JSON，schema 3 新增） |
 | `messages` | `status` | `pending` / `streaming` / `done` / `stopped` / `error` |
 | `messages` | `blocks` | 回复块 JSON 数组 |
 | `messages` | `stop_reason` / `stop_details` / `usage` / `error` | 收尾与错误信息 |
@@ -138,7 +142,7 @@ drift 四表：`sessions`、`messages`、`attachments`、`message_attachments`�
   不改变活动时间。
 - 删除会话在单事务内删除会话、消息与附件关联；提交后回收不再被引用的本地
   原件；远端 Files API 文件不删除。
-- 数据库 `schemaVersion 2`；迁移使用显式 `from → to`，禁止破坏性回退。
+- 数据库 `schemaVersion 3`；迁移使用显式 `from → to`，禁止破坏性回退。
 - 草稿只在内存，不落库、不进归档。
 
 ## 5. 已知限制
@@ -156,7 +160,8 @@ drift 四表：`sessions`、`messages`、`attachments`、`message_attachments`�
 ## 6. 验证
 
 - `test/features/chat/chat_controller_test.dart`：发送、停止、重新生成、编辑、
-  续写、自动标题、快照与错误。
+  续写、自动标题、快照（含技能快照）与错误。
+- `test/shared/data/database_migration_test.dart`：schema 2 → 3 迁移。
 - `test/features/chat/messages_view_test.dart`：初始窗口、补历史、跟随底部、
   回到底部、版本切换。
 - `test/shared/data/chat_repository_test.dart`：分支、可见路径、落盘时机、
