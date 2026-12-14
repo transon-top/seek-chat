@@ -60,6 +60,7 @@ class Messages extends Table {
   BoolColumn get thinking => boolean().nullable()();
   BoolColumn get search => boolean().nullable()();
   TextColumn get latestReminder => text().nullable()();
+  TextColumn get skillSnapshot => text().nullable()();
   BoolColumn get prefix => boolean().nullable()();
   TextColumn get status => text()
       .check(const CustomExpression<bool>(
@@ -143,7 +144,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -168,6 +169,9 @@ class AppDatabase extends _$AppDatabase {
           await transaction(() async {
             if (from < 2) {
               await m.addColumn(sessions, sessions.pinned);
+            }
+            if (from < 3) {
+              await m.addColumn(messages, messages.skillSnapshot);
             }
           });
         },

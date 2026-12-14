@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -79,8 +79,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -88,9 +87,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1508,6 +1505,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back to bottom'**
   String get scrollToBottom;
+
+  /// No description provided for @settingsPersonalization.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalization'**
+  String get settingsPersonalization;
+
+  /// No description provided for @settingsSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get settingsSkills;
+
+  /// No description provided for @skillsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills yet'**
+  String get skillsEmptyTitle;
+
+  /// No description provided for @skillsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a skill, then type /name in the composer to use it.'**
+  String get skillsEmptyBody;
+
+  /// No description provided for @skillsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'New skill'**
+  String get skillsCreate;
+
+  /// No description provided for @skillsEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit skill'**
+  String get skillsEditTitle;
+
+  /// No description provided for @skillsNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New skill'**
+  String get skillsNewTitle;
+
+  /// No description provided for @skillName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get skillName;
+
+  /// No description provided for @skillNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowercase letters, digits, and hyphens'**
+  String get skillNameHint;
+
+  /// No description provided for @skillNameEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a skill name'**
+  String get skillNameEmpty;
+
+  /// No description provided for @skillNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Name must be at most {count} characters'**
+  String skillNameTooLong(int count);
+
+  /// No description provided for @skillNameInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use lowercase letters, digits, and hyphens; do not start or end with a hyphen'**
+  String get skillNameInvalid;
+
+  /// No description provided for @skillNameReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is reserved'**
+  String get skillNameReserved;
+
+  /// No description provided for @skillNameDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'A skill with this name already exists'**
+  String get skillNameDuplicate;
+
+  /// No description provided for @skillDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get skillDescriptionLabel;
+
+  /// No description provided for @skillDescriptionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a description'**
+  String get skillDescriptionEmpty;
+
+  /// No description provided for @skillDescriptionTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Description must be at most {count} characters'**
+  String skillDescriptionTooLong(int count);
+
+  /// No description provided for @skillInstructionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruction'**
+  String get skillInstructionLabel;
+
+  /// No description provided for @skillInstructionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the model when a message includes /name'**
+  String get skillInstructionHint;
+
+  /// No description provided for @skillInstructionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an instruction'**
+  String get skillInstructionEmpty;
+
+  /// No description provided for @skillInstructionTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruction must be at most {count} characters'**
+  String skillInstructionTooLong(int count);
+
+  /// No description provided for @skillDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete skill'**
+  String get skillDelete;
+
+  /// No description provided for @skillDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete skill?'**
+  String get skillDeleteTitle;
+
+  /// No description provided for @skillDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshots already saved with sent messages are kept.'**
+  String get skillDeleteBody;
+
+  /// No description provided for @skillMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get skillMenuTitle;
+
+  /// No description provided for @skillMenuEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills yet'**
+  String get skillMenuEmpty;
+
+  /// No description provided for @skillMenuNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching skills'**
+  String get skillMenuNoMatch;
+
+  /// No description provided for @skillMenuCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get skillMenuCreate;
+
+  /// No description provided for @skillMenuSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage skills'**
+  String get skillMenuSettings;
 }
 
 class _AppLocalizationsDelegate

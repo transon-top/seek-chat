@@ -24,6 +24,11 @@ class SettingsRoutes {
   static const data = '$root/data';
   static const fontSize = '$root/font-size';
   static const location = '$root/location';
+  static const personalization = '$root/personalization';
+  static const skills = '$personalization/skills';
+  static const skillNew = '$skills/new';
+
+  static String skillEdit(String id) => '$skills/edit/$id';
 
   /// ZH
   /// 无 Key 直达账户页并聚焦输入框的地址。
@@ -83,6 +88,12 @@ class SettingsPage extends ConsumerWidget {
                 SettingsSection(
                   title: l10n.settingsSectionApp,
                   children: [
+                    SettingsRow(
+                      key: const Key('settings-personalization'),
+                      icon: LucideIcons.sparkles,
+                      label: l10n.settingsPersonalization,
+                      onTap: () => context.push(SettingsRoutes.personalization),
+                    ),
                     SettingsRow(
                       key: const Key('settings-language'),
                       icon: LucideIcons.globe,

@@ -614,6 +614,16 @@ class ChatRepository {
   }
 
   /// ZH
+  /// 请求发出前写入本轮技能快照；再次请求时替换为新快照。
+  ///
+  /// EN
+  /// Persist this turn's Skill Snapshot before the request; later requests replace it.
+  Future<void> setSkillSnapshot(String messageId, String? skillSnapshot) async {
+    await (_db.update(_db.messages)..where((t) => t.id.equals(messageId)))
+        .write(MessagesCompanion(skillSnapshot: Value(skillSnapshot)));
+  }
+
+  /// ZH
   /// 续写复用同一条 assistant 行及其请求快照。
   ///
   /// EN
@@ -858,6 +868,7 @@ class ChatRepository {
                     thinking: Value(message.thinking),
                     search: Value(message.search),
                     latestReminder: Value(message.latestReminder),
+                    skillSnapshot: Value(message.skillSnapshot),
                     prefix: Value(message.prefix),
                     status: Value(message.status.name),
                     stopReason: Value(message.stopReason?.wire),
@@ -1028,6 +1039,7 @@ class ChatRepository {
       thinking: row.thinking,
       search: row.search,
       latestReminder: row.latestReminder,
+      skillSnapshot: row.skillSnapshot,
       prefix: row.prefix ?? true,
       status: _replyStatus(row.status),
       blocks: decodeReplyBlocks(row.blocks),
@@ -1183,6 +1195,7 @@ class ChatRepository {
       thinking: message.thinking,
       search: message.search,
       latestReminder: message.latestReminder,
+      skillSnapshot: message.skillSnapshot,
       prefix: message.prefix,
       stopReason: message.stopReason,
       stopDetails: message.stopDetails,

@@ -487,6 +487,7 @@ final class AssistantMessage extends Message {
     this.thinking,
     this.search,
     this.latestReminder,
+    this.skillSnapshot,
     this.prefix = true,
     this.stopReason,
     this.stopDetails,
@@ -498,6 +499,13 @@ final class AssistantMessage extends Message {
   final bool? thinking;
   final bool? search;
   final String? latestReminder;
+
+  /// ZH
+  /// 本轮技能正文快照（JSON）；缺失或损坏时按原文发送。
+  ///
+  /// EN
+  /// Skill Snapshot for this turn (JSON); missing or corrupt falls back to the original text.
+  final String? skillSnapshot;
   final bool prefix;
   final ReplyStatus status;
   final List<ReplyBlock> blocks;

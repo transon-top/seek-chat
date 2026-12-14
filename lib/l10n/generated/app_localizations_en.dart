@@ -810,4 +810,101 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scrollToBottom => 'Back to bottom';
+
+  @override
+  String get settingsPersonalization => 'Personalization';
+
+  @override
+  String get settingsSkills => 'Skills';
+
+  @override
+  String get skillsEmptyTitle => 'No skills yet';
+
+  @override
+  String get skillsEmptyBody =>
+      'Create a skill, then type /name in the composer to use it.';
+
+  @override
+  String get skillsCreate => 'New skill';
+
+  @override
+  String get skillsEditTitle => 'Edit skill';
+
+  @override
+  String get skillsNewTitle => 'New skill';
+
+  @override
+  String get skillName => 'Name';
+
+  @override
+  String get skillNameHint => 'Lowercase letters, digits, and hyphens';
+
+  @override
+  String get skillNameEmpty => 'Enter a skill name';
+
+  @override
+  String skillNameTooLong(int count) {
+    return 'Name must be at most $count characters';
+  }
+
+  @override
+  String get skillNameInvalid =>
+      'Use lowercase letters, digits, and hyphens; do not start or end with a hyphen';
+
+  @override
+  String get skillNameReserved => 'This name is reserved';
+
+  @override
+  String get skillNameDuplicate => 'A skill with this name already exists';
+
+  @override
+  String get skillDescriptionLabel => 'Description';
+
+  @override
+  String get skillDescriptionEmpty => 'Enter a description';
+
+  @override
+  String skillDescriptionTooLong(int count) {
+    return 'Description must be at most $count characters';
+  }
+
+  @override
+  String get skillInstructionLabel => 'Instruction';
+
+  @override
+  String get skillInstructionHint =>
+      'Sent to the model when a message includes /name';
+
+  @override
+  String get skillInstructionEmpty => 'Enter an instruction';
+
+  @override
+  String skillInstructionTooLong(int count) {
+    return 'Instruction must be at most $count characters';
+  }
+
+  @override
+  String get skillDelete => 'Delete skill';
+
+  @override
+  String get skillDeleteTitle => 'Delete skill?';
+
+  @override
+  String get skillDeleteBody =>
+      'Snapshots already saved with sent messages are kept.';
+
+  @override
+  String get skillMenuTitle => 'Skills';
+
+  @override
+  String get skillMenuEmpty => 'No skills yet';
+
+  @override
+  String get skillMenuNoMatch => 'No matching skills';
+
+  @override
+  String get skillMenuCreate => 'Create';
+
+  @override
+  String get skillMenuSettings => 'Manage skills';
 }

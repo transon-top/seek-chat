@@ -5,9 +5,32 @@ import 'package:seek_chat/dev/mock_seed.dart';
 import 'package:seek_chat/shared/data/chat_repository.dart';
 import 'package:seek_chat/features/sessions/session_drawer.dart';
 import 'package:seek_chat/shared/data/database.dart';
+import 'package:seek_chat/shared/models/skill.dart';
+import 'package:seek_chat/shared/prefs/skills_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('seeds ten skills once and keeps existing library', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    final custom = Skill(
+      id: 'custom',
+      name: 'my-skill',
+      description: '自建技能',
+      instruction: '只回答一个字。',
+      createdAt: 1,
+      updatedAt: 1,
+    );
+    await SkillsStore(prefs).save([custom]);
+
+    await seedSkillSamples(prefs);
+    await seedSkillSamples(prefs);
+    final skills = SkillsStore(prefs).load();
+    expect(skills, hasLength(11));
+    expect(skills.first.id, 'custom');
+  });
+
   test('seeds both sample sessions once', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

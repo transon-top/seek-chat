@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/models/types.dart';
 import '../../shared/widgets/horizontal_fade_scroll.dart';
 import 'attachments_view.dart';
+import 'skill_input.dart';
 import 'speech/speech_controller.dart';
 import 'speech/voice_button.dart';
 import 'upload_tasks.dart';
@@ -45,6 +47,8 @@ class Composer extends StatelessWidget {
     required this.onVoicePointerCancel,
     required this.onVoiceCancelArmed,
     required this.onVoiceCancel,
+    this.inputFormatters,
+    this.inputGroupId,
   }) : assert(
          !showKeyPrompt || onKeyPrompt != null,
          'The Key Prompt must be tappable.',
@@ -81,6 +85,20 @@ class Composer extends StatelessWidget {
   final VoidCallback onVoicePointerCancel;
   final ValueChanged<bool> onVoiceCancelArmed;
   final VoidCallback onVoiceCancel;
+
+  /// ZH
+  /// 输入框 formatter（如技能 token 原子删除）；默认不附加。
+  ///
+  /// EN
+  /// Composer input formatters (e.g. skill token atomic deletion); none by default.
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// ZH
+  /// 与技能菜单共享的点击区域分组，点击菜单不使输入框失焦。
+  ///
+  /// EN
+  /// Tap-region group shared with the skill menu so tapping it does not unfocus the input.
+  final Object? inputGroupId;
 
   @override
   Widget build(BuildContext context) {
@@ -133,33 +151,38 @@ class Composer extends StatelessWidget {
                   ),
                   IgnorePointer(
                     ignoring: voiceBusy,
-                    child: ShadInput(
-                      key: const Key('composer-input'),
+                    child: SkillTokenHighlight(
                       controller: input,
-                      focusNode: inputFocus,
-                      readOnly: voiceBusy,
-                      // ZH
-                      // 官方 app 窄屏输入区约 1.25 行高；单行起步，随内容增高。
-                      //
-                      // EN
-                      // Official app narrow composer is about 1.25 lines; start at one line and grow.
-                      minLines: 1,
-                      maxLines: 5,
-                      padding: EdgeInsets.zero,
-                      decoration: ShadDecoration.none,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.6,
-                        color: colors.foreground,
-                      ),
-                      placeholder: Text(
-                        attachments.isEmpty
-                            ? l10n.composerHint
-                            : l10n.composerHintWithAttachments,
+                      child: ShadInput(
+                        key: const Key('composer-input'),
+                        controller: input,
+                        focusNode: inputFocus,
+                        readOnly: voiceBusy,
+                        // ZH
+                        // 官方 app 窄屏输入区约 1.25 行高；单行起步，随内容增高。
+                        //
+                        // EN
+                        // Official app narrow composer is about 1.25 lines; start at one line and grow.
+                        minLines: 1,
+                        maxLines: 5,
+                        inputFormatters: inputFormatters,
+                        groupId: inputGroupId,
+                        padding: EdgeInsets.zero,
+                        decoration: ShadDecoration.none,
                         style: TextStyle(
                           fontSize: 16,
                           height: 1.6,
-                          color: colors.mutedForeground,
+                          color: colors.foreground,
+                        ),
+                        placeholder: Text(
+                          attachments.isEmpty
+                              ? l10n.composerHint
+                              : l10n.composerHintWithAttachments,
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.6,
+                            color: colors.mutedForeground,
+                          ),
                         ),
                       ),
                     ),

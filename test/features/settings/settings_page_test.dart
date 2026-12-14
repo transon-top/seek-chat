@@ -355,7 +355,9 @@ void main() {
     expect(ink.borderRadius, BorderRadius.circular(settingsCardRadius));
   });
 
-  testWidgets('pins the location value pills to the right edge', (tester) async {
+  testWidgets('pins the location value pills to the right edge', (
+    tester,
+  ) async {
     await pumpSettings(
       tester,
       client: clientResponding(200),
@@ -376,7 +378,9 @@ void main() {
     }
   });
 
-  testWidgets('right-aligns the location popover with the pill', (tester) async {
+  testWidgets('right-aligns the location popover with the pill', (
+    tester,
+  ) async {
     await pumpSettings(
       tester,
       client: clientResponding(200),
@@ -444,7 +448,10 @@ void main() {
       store: FakeApiKeyStore(),
     );
 
-    await tester.tap(find.byKey(const Key('settings-tts-voice')));
+    final voiceRow = find.byKey(const Key('settings-tts-voice'));
+    await tester.ensureVisible(voiceRow);
+    await tester.pumpAndSettle();
+    await tester.tap(voiceRow);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-voice-tide')));
     await tester.pumpAndSettle();
