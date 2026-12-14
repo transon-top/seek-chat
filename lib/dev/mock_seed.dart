@@ -171,10 +171,10 @@ Future<void> seedMarkdownSamples(
     }
   }
   // ZH
-  // 先写超长文本会话，让主样本会话更新、冷启动自动打开。
+  // 先写超长文本会话，让主样本会话更新。
   //
   // EN
-  // Seed the long-text session first so the main sample stays newest for cold start.
+  // Seed the long-text session first so the main sample stays newest.
   await _seedSession(repository, longTextSampleSessionTitle, [longTextSample]);
   await _seedSession(repository, markdownSampleSessionTitle, markdownSamples);
   await prefs.setInt(_sampleHashKey, hash);
