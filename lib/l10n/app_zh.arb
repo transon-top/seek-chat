@@ -155,6 +155,7 @@
   "save": "保存",
   "close": "关闭",
   "copy": "复制",
+  "copied": "已复制",
   "edit": "编辑",
   "userMessage": "你的消息",
   "assistantReply": "助手回复",

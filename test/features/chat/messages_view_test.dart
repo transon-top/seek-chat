@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,6 +69,28 @@ int? _renderedCount(WidgetTester tester) =>
     (tester.widget<ListView>(find.byType(ListView)).childrenDelegate
             as SliverChildBuilderDelegate)
         .childCount;
+
+/// ZH
+/// 记录平台调用并接管剪贴板写入；[onSetData] 决定写入何时成功或失败。
+///
+/// EN
+/// Records platform calls and takes over clipboard writes; [onSetData] decides when a write succeeds or fails.
+List<MethodCall> _mockClipboard({Future<Object?> Function()? onSetData}) {
+  final calls = <MethodCall>[];
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    calls.add(call);
+    if (call.method == 'Clipboard.setData' && onSetData != null) {
+      return onSetData();
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return calls;
+}
 
 void main() {
   late List<String> events;
@@ -469,6 +493,192 @@ void main() {
       (call) => call.method == 'Clipboard.setData',
     );
     expect((setData.arguments as Map)['text'], 'Copy me');
+  });
+
+  testWidgets('copy shows loading, then a check, then returns to copy', (
+    tester,
+  ) async {
+    final calls = _mockClipboard();
+    await pumpMessages(tester, [
+      _reply(const [TextBlock(text: 'Copy me')]),
+    ]);
+    final button = find.byKey(const Key('copy-reply'));
+    Finder icon(String name) =>
+        find.descendant(of: button, matching: find.byKey(ValueKey(name)));
+
+    expect(icon('copy-icon'), findsOneWidget);
+    expect(icon('copy-loading'), findsNothing);
+
+    await tester.tap(button);
+    await tester.pump();
+    expect(icon('copy-loading'), findsOneWidget);
+    expect(icon('copy-check'), findsNothing);
+    expect(find.byTooltip('复制'), findsOneWidget);
+
+    // ZH
+    // 保底 loading 未满前不显示打勾。
+    //
+    // EN
+    // No check appears before the minimum loading hold ends.
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(icon('copy-loading'), findsOneWidget);
+    expect(icon('copy-check'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(icon('copy-check'), findsOneWidget);
+    expect(find.byTooltip('已复制'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(icon('copy-check'), findsOneWidget);
+    expect(icon('copy-loading'), findsNothing);
+    expect(icon('copy-icon'), findsNothing);
+
+    // ZH
+    // 打勾停留结束后回到复制图标。
+    //
+    // EN
+    // The copy icon returns once the check hold ends.
+    await tester.pump(const Duration(milliseconds: 1450));
+    expect(icon('copy-icon'), findsOneWidget);
+    expect(find.byTooltip('复制'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(icon('copy-check'), findsNothing);
+    expect(icon('copy-icon'), findsOneWidget);
+    expect(icon('copy-loading'), findsNothing);
+
+    final setData = calls.firstWhere(
+      (call) => call.method == 'Clipboard.setData',
+    );
+    expect((setData.arguments as Map)['text'], 'Copy me');
+  });
+
+  testWidgets('user copy keeps loading until a slow write lands', (
+    tester,
+  ) async {
+    final pending = <Completer<void>>[];
+    final calls = _mockClipboard(
+      onSetData: () {
+        final write = Completer<void>();
+        pending.add(write);
+        return write.future;
+      },
+    );
+    await pumpMessages(tester, [
+      UserMessage(id: 'u1', createdAt: DateTime(2026), text: 'My question'),
+    ]);
+    final button = find.byKey(const ValueKey('copy-message-u1'));
+    Finder icon(String name) =>
+        find.descendant(of: button, matching: find.byKey(ValueKey(name)));
+
+    await tester.tap(button);
+    await tester.pump();
+    expect(icon('copy-loading'), findsOneWidget);
+    expect(pending, hasLength(1));
+
+    // ZH
+    // 写入未完成：超过保底时长仍停在 loading，连点不重复写入。
+    //
+    // EN
+    // Write still pending: loading outlasts the minimum hold, and repeat taps do not write again.
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(icon('copy-loading'), findsOneWidget);
+    expect(icon('copy-check'), findsNothing);
+    await tester.tap(button);
+    await tester.pump();
+    expect(pending, hasLength(1));
+
+    pending.single.complete();
+    await tester.pump();
+    expect(icon('copy-check'), findsOneWidget);
+    expect(find.byTooltip('已复制'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(icon('copy-loading'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(icon('copy-icon'), findsOneWidget);
+
+    final writes = calls.where((call) => call.method == 'Clipboard.setData');
+    expect(writes, hasLength(1));
+    expect((writes.single.arguments as Map)['text'], 'My question');
+  });
+
+  testWidgets('a failed copy returns to the copy icon without a check', (
+    tester,
+  ) async {
+    final pending = Completer<Object?>();
+    final calls = _mockClipboard(onSetData: () => pending.future);
+    await pumpMessages(tester, [
+      _reply(const [TextBlock(text: 'Cannot copy')]),
+    ]);
+    final button = find.byKey(const Key('copy-reply'));
+    Finder icon(String name) =>
+        find.descendant(of: button, matching: find.byKey(ValueKey(name)));
+
+    await tester.tap(button);
+    await tester.pump();
+    expect(icon('copy-loading'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(icon('copy-loading'), findsOneWidget);
+    expect(icon('copy-check'), findsNothing);
+
+    pending.completeError(PlatformException(code: 'unavailable'));
+    await tester.pump();
+    expect(icon('copy-check'), findsNothing);
+    expect(icon('copy-icon'), findsOneWidget);
+    expect(find.byTooltip('复制'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(icon('copy-loading'), findsNothing);
+    expect(icon('copy-icon'), findsOneWidget);
+
+    // ZH
+    // 失败后不会在保底时长结束时补显示打勾。
+    //
+    // EN
+    // No check appears later when the minimum hold would have ended.
+    await tester.pump(const Duration(milliseconds: 2000));
+    expect(icon('copy-check'), findsNothing);
+    expect(icon('copy-icon'), findsOneWidget);
+    expect(
+      calls.where((call) => call.method == 'Clipboard.setData'),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('reduced motion swaps copy icons without spinning', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    _mockClipboard();
+    await pumpMessages(tester, [
+      _reply(const [TextBlock(text: 'Still copy')]),
+    ]);
+    final button = find.byKey(const Key('copy-reply'));
+    Finder icon(String name) =>
+        find.descendant(of: button, matching: find.byKey(ValueKey(name)));
+
+    await tester.tap(button);
+    await tester.pump();
+    expect(icon('copy-loading'), findsOneWidget);
+    // ZH
+    // 减少动画：loading 不旋转，不请求动画帧。
+    //
+    // EN
+    // Reduced motion: the loading icon does not spin or request frames.
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(icon('copy-check'), findsOneWidget);
+    expect(icon('copy-loading'), findsNothing);
+    expect(find.byTooltip('已复制'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(icon('copy-icon'), findsOneWidget);
+    expect(icon('copy-check'), findsNothing);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('a stopped reply offers continue and reports the tap', (
