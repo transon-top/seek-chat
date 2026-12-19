@@ -28,6 +28,10 @@ class MockStreamClient extends http.BaseClient {
   MockStreamClient({
     this.ttfb = const Duration(milliseconds: 900),
     this.chunkDelay = const Duration(milliseconds: 150),
+    this.thinkingSteps = const int.fromEnvironment(
+      'SEEK_CHAT_MOCK_THINKING_STEPS',
+      defaultValue: 40,
+    ),
   });
 
   /// ZH
@@ -43,6 +47,13 @@ class MockStreamClient extends http.BaseClient {
   /// EN
   /// Interval between incremental chunks.
   final Duration chunkDelay;
+
+  /// ZH
+  /// 思考文本的步数；演示短流可用 dart-define 缩小。
+  ///
+  /// EN
+  /// Number of thinking steps; shrink via dart-define for short demo streams.
+  final int thinkingSteps;
 
   static const String _model = 'deepseek-flash';
 
@@ -170,12 +181,32 @@ class MockStreamClient extends http.BaseClient {
   List<int> _frame(String event, Map<String, dynamic> data) =>
       utf8.encode('event: $event\ndata: ${jsonEncode(data)}\n\n');
 
-  static const String _thinkingText =
-      '用户想观察发送消息后的慢速流式效果。\n'
-      '1. 先确认 mock 会分两段推送：先思考，再正文。\n'
-      '2. 每一小段之间留出延迟，模拟弱网。\n'
-      '3. 正文里放少量 Markdown，顺便检查增量渲染。\n'
-      '整个过程不联网，也没有真实 token 消耗。';
+  /// ZH
+  /// 长思考文本：远超限高视口，用来观察流式期间的自动滚动与收尾折叠。
+  ///
+  /// EN
+  /// Long thinking text: far past the capped viewport, to watch auto-scroll
+  /// while streaming and the fold when it ends.
+  String get _thinkingText => _buildThinkingText(thinkingSteps);
+
+  static String _buildThinkingText(int steps) {
+    final buffer = StringBuffer('用户想观察慢速流式长思考场景下的自动折叠效果。\n');
+    for (var step = 1; step <= steps; step++) {
+      buffer
+        ..writeln()
+        ..writeln('第 $step 步：展开推理。')
+        ..writeln(
+          '这一步把思考正文撑到远超限高视口，检查流式期间内容区是否'
+          '停在最大高度并跟随最新文字滚动到底部；用户上滑时应暂停跟随，'
+          '回到底部附近再恢复。',
+        )
+        ..writeln('- 检查点 A：视口高度不随内容增长')
+        ..writeln('- 检查点 B：始终显示最新一行')
+        ..writeln('- 检查点 C：思考结束后整个区域自动折叠');
+    }
+    buffer.writeln('\n思考收尾，准备输出正文。');
+    return buffer.toString();
+  }
 
   /// ZH
   /// 约 14 段，手机上约为两倍视口高度，用于观察生成中的滚动行为。

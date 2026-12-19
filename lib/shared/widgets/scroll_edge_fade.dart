@@ -18,6 +18,7 @@ class ScrollEdgeFade extends StatefulWidget {
     required this.color,
     required this.child,
     this.topInset = 0,
+    this.alwaysFadeBothSides = false,
   });
 
   /// ZH
@@ -40,6 +41,15 @@ class ScrollEdgeFade extends StatefulWidget {
   /// EN
   /// Start of the top fade band; the sidebar reserves the height of the sticky group header.
   final double topInset;
+
+  /// ZH
+  /// 内容超出视口时上下两条渐隐带始终显示，不随滚动位置隐藏；
+  /// 默认只在还有未露出内容的一侧显示。
+  ///
+  /// EN
+  /// Keep both bands visible whenever content overflows the viewport, regardless of
+  /// scroll position; by default a side only fades while content is hidden beyond it.
+  final bool alwaysFadeBothSides;
 
   final Widget child;
 
@@ -82,10 +92,15 @@ class _ScrollEdgeFadeState extends State<ScrollEdgeFade> {
           final position = widget.controller.hasClients
               ? widget.controller.position
               : null;
-          final showTop = position != null && position.pixels > 0.5;
+          final forceBoth = widget.alwaysFadeBothSides;
+          final showTop =
+              position != null &&
+              position.maxScrollExtent > 0.5 &&
+              (forceBoth || position.pixels > 0.5);
           final showBottom =
               position != null &&
-              position.maxScrollExtent - position.pixels > 0.5;
+              position.maxScrollExtent > 0.5 &&
+              (forceBoth || position.maxScrollExtent - position.pixels > 0.5);
           return Stack(
             children: [
               child!,

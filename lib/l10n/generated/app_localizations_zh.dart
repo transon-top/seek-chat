@@ -767,6 +767,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPersonalization => '个性化';
 
   @override
+  String get settingsThinkingAutoCollapse => '思考内容自动折叠';
+
+  @override
   String get settingsSkills => '技能';
 
   @override

@@ -25,6 +25,7 @@ import '../../shared/models/skill.dart';
 import '../../shared/models/types.dart';
 import '../../shared/prefs/chat_options_store.dart';
 import '../../shared/prefs/skills_store.dart';
+import '../../shared/prefs/thinking_display_store.dart';
 import '../../shared/providers.dart';
 import '../../shared/speech/permissions.dart';
 import '../../shared/toast.dart';
@@ -865,6 +866,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final messages = state.messages;
     final strings = AppLocalizations.of(context)!;
     final skills = ref.watch(skillsProvider);
+    final autoCollapseThinking = ref.watch(thinkingAutoCollapseProvider);
     final skillNames = _knownSkillNames(skills);
     ref.listen<List<Skill>>(skillsProvider, (previous, next) {
       _input.updateKnownNames(_knownSkillNames(next));
@@ -1077,6 +1079,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                   busy: state.busy,
                                                   speech: speech,
                                                   skillNames: skillNames,
+                                                  autoCollapseThinking:
+                                                      autoCollapseThinking,
                                                   onReadAloud: (reply, text) =>
                                                       _speech.toggleReadAloud(
                                                         messageId: reply.id,

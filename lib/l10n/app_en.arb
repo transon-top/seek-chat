@@ -386,6 +386,7 @@
   "settingsOpenSystemSettings": "Open system settings",
   "scrollToBottom": "Back to bottom",
   "settingsPersonalization": "Personalization",
+  "settingsThinkingAutoCollapse": "Auto-collapse thinking",
   "settingsSkills": "Skills",
   "skillsEmptyTitle": "No skills yet",
   "skillsEmptyBody": "Create a skill, then type /name in the composer to use it.",

@@ -86,6 +86,7 @@ void main() {
     double width = 800,
     bool settle = true,
     Key? key,
+    bool autoCollapseThinking = false,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
@@ -113,6 +114,7 @@ void main() {
             onRegenerate: (reply) => events.add('regenerate:${reply.id}'),
             onContinue: (reply) => events.add('continue:${reply.id}'),
             onRetryUpload: (reply) => events.add('retry:${reply.id}'),
+            autoCollapseThinking: autoCollapseThinking,
           ),
         ),
       ),
@@ -623,6 +625,126 @@ void main() {
     expect(find.byKey(const Key('thinking-body')), findsNothing);
     expect(find.text('Answer'), findsOneWidget);
   });
+
+  testWidgets(
+    'auto-collapse opens a capped viewport only while thinking streams',
+    (tester) async {
+      final streaming = _reply(
+        const [ThinkingBlock(thinking: 'pondering', startedAt: 1)],
+        id: 'wip',
+        status: ReplyStatus.streaming,
+      );
+      final finished = _reply([
+        ThinkingBlock(
+          thinking: 'pondering',
+          startedAt: 1,
+          endedAt: 3000,
+          elapsedSeconds: 2,
+        ),
+        const TextBlock(text: 'Answer'),
+      ], id: 'wip');
+
+      await pumpMessages(
+        tester,
+        [streaming],
+        autoCollapseThinking: true,
+        settle: false,
+      );
+      expect(find.byKey(const Key('thinking-stream-viewport')), findsOneWidget);
+      expect(
+        tester
+            .widget<ConstrainedBox>(
+              find.byKey(const Key('thinking-stream-viewport')),
+            )
+            .constraints
+            .maxHeight,
+        thinkingStreamMaxHeight,
+      );
+      expect(find.byKey(const Key('thinking-body')), findsOneWidget);
+
+      // 思考收尾后自动折叠，点标题仍可手动展开。
+      await pumpMessages(tester, [finished], autoCollapseThinking: true);
+      expect(find.byKey(const Key('thinking-stream-viewport')), findsNothing);
+      expect(find.byKey(const Key('thinking-body')), findsNothing);
+      await tester.tap(find.byKey(const Key('thinking-header')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('thinking-body')), findsOneWidget);
+
+      // 关闭开关时流式思考不进限高视口。
+      await pumpMessages(tester, [streaming], settle: false);
+      expect(find.byKey(const Key('thinking-stream-viewport')), findsNothing);
+      expect(find.byKey(const Key('thinking-body')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'auto-collapse fades both thinking viewport edges while overflowing',
+    (tester) async {
+      final fade = find.byKey(const Key('thinking-stream-fade'));
+      // 渐隐带是 ScrollEdgeFade 的最后两个 AnimatedOpacity：上、下。
+      List<double> fadeOpacities() {
+        final all = tester
+            .widgetList<AnimatedOpacity>(
+              find.descendant(of: fade, matching: find.byType(AnimatedOpacity)),
+            )
+            .toList();
+        return [all[all.length - 2].opacity, all.last.opacity];
+      }
+
+      // 短思考未溢出：上下都不渐隐。
+      await pumpMessages(
+        tester,
+        [
+          _reply(
+            const [ThinkingBlock(thinking: 'pondering', startedAt: 1)],
+            id: 'wip',
+            status: ReplyStatus.streaming,
+          ),
+        ],
+        autoCollapseThinking: true,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(fadeOpacities(), [0, 0]);
+
+      // 长思考溢出：无论跟到底部、停在中间还是回到顶部，上下边缘始终渐隐。
+      final longThinking = List.generate(
+        40,
+        (index) => '第 $index 行：思考正文超出限高视口，边缘应收成渐隐。',
+      ).join('\n\n');
+      final streaming = _reply(
+        [ThinkingBlock(thinking: longThinking, startedAt: 1)],
+        id: 'wip',
+        status: ReplyStatus.streaming,
+      );
+      await pumpMessages(
+        tester,
+        [streaming],
+        autoCollapseThinking: true,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+
+      expect(fade, findsOneWidget);
+      final controller = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const Key('thinking-stream-scroll')),
+          )
+          .controller!;
+      expect(controller.position.maxScrollExtent, greaterThan(0));
+      expect(controller.position.pixels, controller.position.maxScrollExtent);
+      expect(fadeOpacities(), [1, 1]);
+
+      controller.jumpTo(controller.position.maxScrollExtent / 2);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(fadeOpacities(), [1, 1]);
+
+      controller.jumpTo(0);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(fadeOpacities(), [1, 1]);
+    },
+  );
 
   testWidgets('tool rows show the running, failed and done states', (
     tester,

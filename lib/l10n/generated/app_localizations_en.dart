@@ -815,6 +815,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPersonalization => 'Personalization';
 
   @override
+  String get settingsThinkingAutoCollapse => 'Auto-collapse thinking';
+
+  @override
   String get settingsSkills => 'Skills';
 
   @override
