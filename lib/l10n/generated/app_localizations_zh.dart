@@ -371,6 +371,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copy => '复制';
 
   @override
+  String get copied => '已复制';
+
+  @override
   String get edit => '编辑';
 
   @override

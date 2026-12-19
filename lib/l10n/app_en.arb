@@ -176,6 +176,7 @@
   "save": "Save",
   "close": "Dismiss",
   "copy": "Copy",
+  "copied": "Copied",
   "edit": "Edit",
   "userMessage": "Your message",
   "assistantReply": "Assistant reply",

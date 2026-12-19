@@ -828,13 +828,11 @@ class _UserMessageViewState extends State<_UserMessageView> {
                     onSelect: widget.onSelectVersion,
                   ),
                 if (message.text.isNotEmpty)
-                  _IconAction(
+                  _CopyAction(
                     key: ValueKey('copy-message-${message.id}'),
                     tooltip: strings.copy,
-                    icon: LucideIcons.copy,
+                    text: message.text,
                     size: 16,
-                    onPressed: () =>
-                        Clipboard.setData(ClipboardData(text: message.text)),
                   ),
                 _IconAction(
                   key: ValueKey('edit-message-${message.id}'),
@@ -974,6 +972,205 @@ class _VersionSwitcher extends StatelessWidget {
                 : null,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// ZH
+/// 复制反馈阶段：空闲、写入中、写入成功。
+///
+/// EN
+/// Copy feedback phases: idle, writing, and written.
+enum _CopyPhase { idle, copying, copied }
+
+/// ZH
+/// 消息复制按钮：空闲显示复制图标，点击后转 loading，写入成功变成打勾，
+/// 短暂停留后回到复制图标。写入失败回到复制图标，不显示打勾。
+///
+/// EN
+/// Message copy button: shows the copy icon at idle, spins while writing, then
+/// turns into a check on success and returns to copy after a short hold.
+/// A failed write returns to copy without the check.
+class _CopyAction extends StatefulWidget {
+  const _CopyAction({
+    super.key,
+    required this.tooltip,
+    required this.text,
+    this.size = 18,
+  });
+
+  /// ZH
+  /// 空闲与写入中的 tooltip；成功时改用「已复制」。
+  ///
+  /// EN
+  /// Tooltip at idle and while writing; the success state uses "Copied" instead.
+  final String tooltip;
+
+  /// ZH
+  /// 写入剪贴板的文本。
+  ///
+  /// EN
+  /// Text written to the clipboard.
+  final String text;
+
+  final double size;
+
+  @override
+  State<_CopyAction> createState() => _CopyActionState();
+}
+
+class _CopyActionState extends State<_CopyAction>
+    with SingleTickerProviderStateMixin {
+  /// ZH
+  /// 剪贴板写入几乎瞬时完成，保底展示 loading，让状态变化可感知。
+  ///
+  /// EN
+  /// Clipboard writes finish almost instantly; hold loading long enough to be seen.
+  static const Duration _minLoading = Duration(milliseconds: 150);
+
+  /// ZH
+  /// 打勾停留时长，之后回到复制图标。
+  ///
+  /// EN
+  /// How long the check stays before returning to the copy icon.
+  static const Duration _confirmation = Duration(milliseconds: 1600);
+
+  /// ZH
+  /// 图标切换的淡入缩放时长。
+  ///
+  /// EN
+  /// Fade-and-scale duration for icon swaps.
+  static const Duration _swap = Duration(milliseconds: 150);
+
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  );
+
+  _CopyPhase _phase = _CopyPhase.idle;
+  Timer? _timer;
+  bool _animate = true;
+  bool _written = false;
+  bool _minLoadingElapsed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animate = !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    _syncSpin();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  /// ZH
+  /// 写入中旋转；减少动画时静止。
+  ///
+  /// EN
+  /// Spin while writing; static under reduced motion.
+  void _syncSpin() {
+    final running = _animate && _phase == _CopyPhase.copying;
+    if (running && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if (!running && _spin.isAnimating) {
+      _spin.stop();
+      _spin.value = 0;
+    }
+  }
+
+  void _handlePressed() {
+    // ZH
+    // 写入中忽略连点，避免并发写入与计时错乱。
+    //
+    // EN
+    // Ignore taps while writing so writes and timers cannot overlap.
+    if (_phase == _CopyPhase.copying) return;
+    _timer?.cancel();
+    _written = false;
+    _minLoadingElapsed = false;
+    setState(() => _phase = _CopyPhase.copying);
+    _syncSpin();
+    _timer = Timer(_minLoading, () {
+      _minLoadingElapsed = true;
+      _showCheckIfReady();
+    });
+    Clipboard.setData(ClipboardData(text: widget.text)).then(
+      (_) {
+        _written = true;
+        _showCheckIfReady();
+      },
+      onError: (Object _) {
+        if (!mounted) return;
+        _timer?.cancel();
+        setState(() => _phase = _CopyPhase.idle);
+        _syncSpin();
+      },
+    );
+  }
+
+  void _showCheckIfReady() {
+    if (!mounted || _phase != _CopyPhase.copying) return;
+    if (!_written || !_minLoadingElapsed) return;
+    _timer?.cancel();
+    setState(() => _phase = _CopyPhase.copied);
+    _syncSpin();
+    _timer = Timer(_confirmation, () {
+      if (!mounted) return;
+      setState(() => _phase = _CopyPhase.idle);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final colors = ShadTheme.of(context).colorScheme;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final copied = _phase == _CopyPhase.copied;
+    final Widget icon = switch (_phase) {
+      _CopyPhase.idle => Icon(
+        LucideIcons.copy,
+        key: const ValueKey('copy-icon'),
+        size: widget.size,
+      ),
+      _CopyPhase.copying => RotationTransition(
+        key: const ValueKey('copy-loading'),
+        turns: _spin,
+        child: Icon(LucideIcons.loaderCircle, size: widget.size),
+      ),
+      _CopyPhase.copied => Icon(
+        LucideIcons.check,
+        key: const ValueKey('copy-check'),
+        size: widget.size,
+        color: colors.primary,
+      ),
+    };
+    return Tooltip(
+      message: copied ? strings.copied : widget.tooltip,
+      child: ShadIconButton.ghost(
+        onPressed: _handlePressed,
+        icon: AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : _swap,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.8, end: 1).animate(animation),
+              child: child,
+            ),
+          ),
+          child: icon,
+        ),
+        iconSize: widget.size,
+        width: 44,
+        height: 44,
+        padding: EdgeInsets.zero,
+        foregroundColor: copied ? colors.primary : colors.mutedForeground,
+        hoverForegroundColor: copied ? colors.primary : colors.foreground,
       ),
     );
   }
@@ -1196,12 +1393,10 @@ class _ActionBar extends StatelessWidget {
                     onSelect: onSelectVersion,
                   ),
                 if (canCopy)
-                  _IconAction(
+                  _CopyAction(
                     key: Key('copy-${reply.id}'),
                     tooltip: strings.copy,
-                    icon: LucideIcons.copy,
-                    onPressed: () =>
-                        Clipboard.setData(ClipboardData(text: copyText)),
+                    text: copyText,
                   ),
                 if (!refused) ...[
                   if (canReadAloud)
