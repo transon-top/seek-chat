@@ -46,7 +46,7 @@ A Flutter DeepSeek chat client for Android. v1 uses the fixed model
 
 ## Requirements
 
-- Flutter 3.50.2 (matches the release workflow)
+- Flutter 3.50.3 (matches the release workflow)
 - Dart SDK `^3.14.0`
 
 ## Getting started
