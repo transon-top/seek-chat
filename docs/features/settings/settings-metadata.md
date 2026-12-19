@@ -24,8 +24,12 @@
   - 账户：API Key、数据管理；
   - 应用：个性化、语言、外观、字体大小、位置信息；
   - 语音：朗读音色、麦克风权限。
-- 个性化页当前只有「技能」一行；技能列表、新建 / 编辑 / 删除与校验见
+- 个性化页当前两行：「思考内容自动折叠」开关（默认关闭，见下）与「技能」
+  入口；技能列表、新建 / 编辑 / 删除与校验见
   [输入区技能](../input/skills.md)。
+- 「思考内容自动折叠」打开后，聊天思考区默认折叠，只在思考流式输出时
+  自动展开（限高自动滚动），思考完成即收起；手动点击标题仍可切换。
+  持久化见下表 `ui.thinkingAutoCollapse`。
 - 行右侧显示当前值（语言、外观、朗读音色、麦克风权限）与箭头；子页与
   菜单入口在下一层路由打开。
 - 语言与外观使用居中单选弹窗，点「确认」才生效；点遮罩或返回键取消。
@@ -133,6 +137,7 @@
 | `speech.micRequested` | bool | `false` | 区分未请求与已拒绝 |
 | `chat.thinking` | bool | `false` | 深度思考开关 |
 | `chat.search` | bool | `false` | 智能搜索开关 |
+| `ui.thinkingAutoCollapse` | bool | `false` | 思考内容自动折叠，只影响渲染 |
 | `skills.library` | JSON `{"v":1,"skills":[...]}` | 空 | 技能库；损坏降级为空 |
 
 - API Key 存在 `flutter_secure_storage`：iOS 使用
@@ -157,6 +162,9 @@
 - `test/features/settings/settings_page_test.dart`：分组导航、外观与语言弹窗的
   确认 / 取消、Key、位置信息、朗读音色 Sheet、麦克风权限与持久化。
 - `test/features/settings/settings_skills_test.dart`：技能列表、空态、CRUD、校验与删除确认。
+- `test/features/settings/thinking_auto_collapse_setting_test.dart`：
+  思考内容自动折叠开关的默认值、即时落盘、整行可点与语义。
+- `test/shared/prefs/thinking_display_store_test.dart`：键、默认值与重载。
 - `test/features/settings/font_size_section_test.dart`：跟随系统、七档、联动与落盘。
 - `test/features/chat/composer_text_scale_test.dart`：大字号下输入区不裁切。
 - `test/app/theme_test.dart`：浅深主题、状态栏与中文行高。

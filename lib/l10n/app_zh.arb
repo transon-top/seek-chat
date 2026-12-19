@@ -330,6 +330,7 @@
   "settingsOpenSystemSettings": "打开系统设置",
   "scrollToBottom": "回到底部",
   "settingsPersonalization": "个性化",
+  "settingsThinkingAutoCollapse": "思考内容自动折叠",
   "settingsSkills": "技能",
   "skillsEmptyTitle": "还没有技能",
   "skillsEmptyBody": "创建一个技能，在输入框输入 /名称 即可使用。",

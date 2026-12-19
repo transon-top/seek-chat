@@ -61,6 +61,7 @@ class ChatMessageList extends StatefulWidget {
     this.onContinue,
     this.onRetryUpload,
     this.skillNames = const {},
+    this.autoCollapseThinking = false,
   });
 
   final List<Message> messages;
@@ -80,6 +81,13 @@ class ChatMessageList extends StatefulWidget {
   /// EN
   /// Known skill names for token highlighting in user bubbles and the edit box.
   final Set<String> skillNames;
+
+  /// ZH
+  /// 开启后思考区默认折叠，只在思考流式输出时展开并自动跟随到底部。
+  ///
+  /// EN
+  /// When on, thinking areas start collapsed and open only while a thinking block streams, following its bottom.
+  final bool autoCollapseThinking;
 
   @override
   State<ChatMessageList> createState() => _ChatMessageListState();
@@ -454,6 +462,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                   onContinue: widget.onContinue,
                   onRetryUpload: widget.onRetryUpload,
                   skillNames: widget.skillNames,
+                  autoCollapseThinking: widget.autoCollapseThinking,
                 );
                 final item = Padding(
                   // ZH
@@ -633,6 +642,7 @@ class _MessageView extends StatelessWidget {
     required this.onContinue,
     required this.onRetryUpload,
     required this.skillNames,
+    required this.autoCollapseThinking,
   });
 
   final Message message;
@@ -653,6 +663,7 @@ class _MessageView extends StatelessWidget {
   /// EN
   /// Known skill names for token highlighting in user bubbles and the edit box.
   final Set<String> skillNames;
+  final bool autoCollapseThinking;
 
   @override
   Widget build(BuildContext context) {
@@ -678,6 +689,7 @@ class _MessageView extends StatelessWidget {
       onRegenerate: onRegenerate,
       onContinue: onContinue,
       onRetryUpload: onRetryUpload,
+      autoCollapseThinking: autoCollapseThinking,
     );
   }
 }
@@ -1022,6 +1034,7 @@ class _AssistantMessageView extends StatelessWidget {
     required this.onRegenerate,
     required this.onContinue,
     required this.onRetryUpload,
+    required this.autoCollapseThinking,
   });
 
   final AssistantMessage reply;
@@ -1034,6 +1047,7 @@ class _AssistantMessageView extends StatelessWidget {
   final ValueChanged<AssistantMessage>? onRegenerate;
   final ValueChanged<AssistantMessage>? onContinue;
   final ValueChanged<AssistantMessage>? onRetryUpload;
+  final bool autoCollapseThinking;
 
   @override
   Widget build(BuildContext context) {
@@ -1068,7 +1082,11 @@ class _AssistantMessageView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!refused && (view.steps.isNotEmpty || reply.thinking == true))
-              _ThinkingArea(reply: reply, view: view),
+              _ThinkingArea(
+                reply: reply,
+                view: view,
+                autoCollapse: autoCollapseThinking,
+              ),
             if (!refused && view.answer != null)
               MarkdownView(
                 text: view.answer!.markdown,
@@ -1393,40 +1411,138 @@ class _WaitingDotsState extends State<_WaitingDots>
 }
 
 /// ZH
+/// 开启「思考内容自动折叠」后，思考流式输出时内容区的最大高度。
+///
+/// EN
+/// Max height of the thinking body while it streams with thinking auto-collapse on.
+const thinkingStreamMaxHeight = 160.0;
+
+/// ZH
+/// 最后一个块仍是未收尾的思考块且回复进行中：思考正文正在流式输出。
+///
+/// EN
+/// The trailing block is still an open thinking block in an in-flight reply: thinking text is streaming.
+bool _isStreamingThinking(AssistantMessage reply) {
+  if (!reply.isInFlight || reply.blocks.isEmpty) return false;
+  final last = reply.blocks.last;
+  return last is ThinkingBlock && last.endedAt == null;
+}
+
+/// ZH
 /// 思考与工具步骤的时间线；开启深度思考时带可折叠标题（§5.4）。
+/// 开启自动折叠后，只有思考流式期间自动展开，结束即收起，手动点击仍可切换。
 ///
 /// EN
 /// Timeline of thinking and tool steps; collapsible header when Deep Search is on (§5.4).
+/// With auto-collapse on, it opens only while thinking streams and folds when thinking ends; tapping still toggles it.
 class _ThinkingArea extends StatefulWidget {
-  const _ThinkingArea({required this.reply, required this.view});
+  const _ThinkingArea({
+    required this.reply,
+    required this.view,
+    required this.autoCollapse,
+  });
 
   final AssistantMessage reply;
   final ReplyView view;
+  final bool autoCollapse;
 
   @override
   State<_ThinkingArea> createState() => _ThinkingAreaState();
 }
 
 class _ThinkingAreaState extends State<_ThinkingArea> {
+  static const double _followThreshold = 24;
+
   bool _open = true;
+  bool _thinkingStreaming = false;
+  bool _followThinking = true;
+  bool _thinkingScrollScheduled = false;
+  final ScrollController _thinkingScroll = ScrollController();
   Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
+    _thinkingStreaming = _isStreamingThinking(widget.reply);
+    _open = !widget.autoCollapse || _thinkingStreaming;
+    _thinkingScroll.addListener(_onThinkingScroll);
     _syncTicker();
+    if (_thinkingStreaming) _scheduleThinkingScroll();
   }
 
   @override
   void didUpdateWidget(_ThinkingArea oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final wasStreaming = _thinkingStreaming;
+    _thinkingStreaming = _isStreamingThinking(widget.reply);
+    if (widget.autoCollapse != oldWidget.autoCollapse) {
+      _open = !widget.autoCollapse || _thinkingStreaming;
+      _followThinking = true;
+    } else if (widget.autoCollapse) {
+      if (!wasStreaming && _thinkingStreaming) {
+        _open = true;
+        _followThinking = true;
+      } else if (wasStreaming && !_thinkingStreaming) {
+        _open = false;
+      }
+    }
+    if (_thinkingStreaming && _open) _scheduleThinkingScroll();
     _syncTicker();
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _thinkingScroll
+      ..removeListener(_onThinkingScroll)
+      ..dispose();
     super.dispose();
+  }
+
+  void _toggleOpen() {
+    setState(() {
+      _open = !_open;
+      if (_open && _thinkingStreaming) _followThinking = true;
+    });
+    if (_open && _thinkingStreaming) _scheduleThinkingScroll();
+  }
+
+  /// ZH
+  /// 用户上滑离开底部后暂停自动跟随，回到底部附近再恢复。
+  ///
+  /// EN
+  /// Stop auto-following when the user scrolls up from the bottom; resume near the bottom.
+  void _onThinkingScroll() {
+    if (!_thinkingScroll.hasClients) return;
+    final position = _thinkingScroll.position;
+    _followThinking =
+        position.maxScrollExtent - position.pixels < _followThreshold;
+  }
+
+  /// ZH
+  /// 布局后把思考区滚到最新内容；Markdown 节流导致的后续增高由尺寸通知再次触发。
+  ///
+  /// EN
+  /// Scroll the thinking body to its latest content after layout; later growth from Markdown throttling retriggers via metrics notifications.
+  void _scheduleThinkingScroll() {
+    if (_thinkingScrollScheduled) return;
+    _thinkingScrollScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _thinkingScrollScheduled = false;
+      if (!mounted ||
+          !widget.autoCollapse ||
+          !_thinkingStreaming ||
+          !_open ||
+          !_followThinking ||
+          !_thinkingScroll.hasClients) {
+        return;
+      }
+      final position = _thinkingScroll.position;
+      final target = position.maxScrollExtent;
+      if ((position.pixels - target).abs() > 0.5) {
+        _thinkingScroll.jumpTo(target);
+      }
+    });
   }
 
   /// ZH
@@ -1458,6 +1574,17 @@ class _ThinkingAreaState extends State<_ThinkingArea> {
     if (view.steps.isEmpty && title == null) return const SizedBox.shrink();
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final steps = <Widget>[
+      for (var index = 0; index < view.steps.length; index++)
+        _StepItem(
+          step: view.steps[index],
+          sources: view.sources,
+          searchResults: view.searchResults,
+          streaming: reply.isInFlight,
+          replyStatus: reply.status,
+          isLast: index == view.steps.length - 1,
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1469,7 +1596,7 @@ class _ThinkingAreaState extends State<_ThinkingArea> {
             child: GestureDetector(
               key: const Key('thinking-header'),
               behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _open = !_open),
+              onTap: _toggleOpen,
               child: SizedBox(
                 height: 36,
                 child: Row(
@@ -1504,15 +1631,41 @@ class _ThinkingAreaState extends State<_ThinkingArea> {
             ),
           ),
         if (title == null || _open)
-          for (var index = 0; index < view.steps.length; index++)
-            _StepItem(
-              step: view.steps[index],
-              sources: view.sources,
-              searchResults: view.searchResults,
-              streaming: reply.isInFlight,
-              replyStatus: reply.status,
-              isLast: index == view.steps.length - 1,
-            ),
+          if (widget.autoCollapse && _thinkingStreaming)
+            ConstrainedBox(
+              key: const Key('thinking-stream-viewport'),
+              constraints: const BoxConstraints(
+                maxHeight: thinkingStreamMaxHeight,
+              ),
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  if (_followThinking) _scheduleThinkingScroll();
+                  return false;
+                },
+                // ZH
+                // 固定视口会裁掉上下溢出的思考文字；内容超出视口时上下边缘始终用背景色渐隐收口。
+                //
+                // EN
+                // The capped viewport clips overflowing thinking text; while it overflows, both edges fade into the background.
+                child: ScrollEdgeFade(
+                  key: const Key('thinking-stream-fade'),
+                  controller: _thinkingScroll,
+                  color: Theme.of(context).colorScheme.surface,
+                  alwaysFadeBothSides: true,
+                  child: SingleChildScrollView(
+                    key: const Key('thinking-stream-scroll'),
+                    controller: _thinkingScroll,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: steps,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            ...steps,
       ],
     );
   }
