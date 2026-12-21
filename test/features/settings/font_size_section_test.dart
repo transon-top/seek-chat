@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:seek_chat/app/localization.dart';
-import 'package:seek_chat/app/theme.dart';
+import 'package:seek_chat/shared/theme.dart';
 import 'package:seek_chat/features/settings/settings_font_size_page.dart';
 import 'package:seek_chat/l10n/generated/app_localizations.dart';
 import 'package:seek_chat/shared/prefs/font_scale_store.dart';

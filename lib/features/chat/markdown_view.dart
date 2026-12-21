@@ -10,7 +10,7 @@ import 'package:mermaid_core/mermaid_core.dart' as mermaid_core;
 import 'package:mermaid_flutter/mermaid_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../app/markdown_theme.dart';
+import '../../shared/markdown_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/horizontal_fade_scroll.dart';
 import '../../shared/widgets/push_menu.dart';

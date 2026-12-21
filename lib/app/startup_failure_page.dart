@@ -9,7 +9,7 @@ import '../shared/prefs/theme_store.dart';
 import '../shared/prefs/user_metadata_store.dart';
 import 'localization.dart';
 import 'startup.dart';
-import 'theme.dart';
+import '../shared/theme.dart';
 
 /// ZH
 /// 启动失败页的根：不进入 `ProviderScope`，主题与语言取自已读到的偏好；

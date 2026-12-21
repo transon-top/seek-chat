@@ -33,3 +33,6 @@ app.*.map.json
 .claude/
 .codegraph/
 .scratch/
+
+agent_eval
+docs
