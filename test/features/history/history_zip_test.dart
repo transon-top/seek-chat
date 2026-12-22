@@ -39,9 +39,9 @@ Uint8List zipOf(List<(String, Object?)> entries) {
   final archive = Archive();
   for (final (name, value) in entries) {
     final bytes = utf8.encode(jsonEncode(value));
-    archive.addFile(ArchiveFile(name, bytes.length, bytes)..compress = false);
+    archive.addFile(ArchiveFile.noCompress(name, bytes.length, bytes));
   }
-  return Uint8List.fromList(ZipEncoder().encode(archive, level: 0)!);
+  return ZipEncoder().encodeBytes(archive, level: 0);
 }
 
 Map<String, Object?> manifestJson(int version) => {
@@ -98,9 +98,9 @@ Map<String, Object?> sessionJson({
 Uint8List zipOfBytes(List<(String, List<int>)> entries) {
   final archive = Archive();
   for (final (name, bytes) in entries) {
-    archive.addFile(ArchiveFile(name, bytes.length, bytes)..compress = false);
+    archive.addFile(ArchiveFile.noCompress(name, bytes.length, bytes));
   }
-  return Uint8List.fromList(ZipEncoder().encode(archive, level: 0)!);
+  return ZipEncoder().encodeBytes(archive, level: 0);
 }
 
 /// ZH
