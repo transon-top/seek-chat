@@ -6,3 +6,5 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    # Hidden ablation probes are templates compiled inside isolated candidate trees.
+    - tool/agent_eval/probes/**

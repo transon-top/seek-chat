@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:seek_chat/app/localization.dart';
-import 'package:seek_chat/app/theme.dart';
+import 'package:seek_chat/shared/theme.dart';
 import 'package:seek_chat/features/settings/settings_account_page.dart';
 import 'package:seek_chat/features/settings/settings_data_page.dart';
 import 'package:seek_chat/features/settings/settings_font_size_page.dart';

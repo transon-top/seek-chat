@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seek_chat/app/localization.dart';
-import 'package:seek_chat/app/theme.dart';
+import 'package:seek_chat/shared/theme.dart';
 import 'package:seek_chat/l10n/generated/app_localizations.dart';
 import 'package:seek_chat/shared/widgets/push_menu.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';

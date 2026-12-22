@@ -13,7 +13,7 @@ import '../shared/prefs/theme_store.dart';
 import '../shared/prefs/user_metadata_store.dart';
 import 'localization.dart';
 import 'router.dart';
-import 'theme.dart';
+import '../shared/theme.dart';
 
 /// ZH
 /// 回弹物理：默认 `BouncingScrollPhysics` 按视口高度决定超界距离，能拉出一整屏；

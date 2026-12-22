@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:seek_chat/app/localization.dart';
-import 'package:seek_chat/app/theme.dart';
+import 'package:seek_chat/shared/theme.dart';
 import 'package:seek_chat/features/settings/settings_page.dart';
 import 'package:seek_chat/features/settings/settings_personalization_page.dart';
 import 'package:seek_chat/features/settings/settings_skill_edit_page.dart';

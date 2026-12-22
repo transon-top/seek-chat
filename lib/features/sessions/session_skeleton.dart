@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/theme.dart';
+import '../../shared/theme.dart';
 
 AppSidebarColors _colors(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark

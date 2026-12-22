@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:seek_chat/app/localization.dart';
-import 'package:seek_chat/app/theme.dart';
+import 'package:seek_chat/shared/theme.dart';
 import 'package:seek_chat/features/chat/messages_view.dart';
 import 'package:seek_chat/features/chat/skill_input.dart';
 import 'package:seek_chat/features/chat/speech/speech_controller.dart';
