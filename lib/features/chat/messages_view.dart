@@ -383,8 +383,15 @@ class _ChatMessageListState extends State<ChatMessageList> {
       final target = _controller.position.maxScrollExtent;
       if (_controller.position.pixels != target) {
         _controller.jumpTo(target);
-        _scheduleFollow();
       }
+      // ZH
+      // 估算的最大偏移可能在本次跳转落地后才更新，仍在跟随时保留帧末复查。
+      //
+      // EN
+      // The estimated max extent may grow after this jump lands; keep a
+      // frame-end check while still following. It waits for the next frame
+      // rather than requesting one.
+      _scheduleFollow();
     });
   }
 
