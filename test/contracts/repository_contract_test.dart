@@ -257,7 +257,7 @@ void main() {
 
   group('dependency and generated-file contracts', () {
     test(
-      'shadcn_ui stays in the 0.60 line and Riverpod stays hand-written',
+      'shadcn_ui stays in the 0.61 line and Riverpod stays hand-written',
       () {
         final pubspec = _read('pubspec.yaml');
         final version = RegExp(
@@ -265,9 +265,9 @@ void main() {
           multiLine: true,
         ).firstMatch(pubspec)?.group(1);
         expect(
-          version == '^0.60.0' || version == '>=0.60.0 <0.61.0',
+          version == '^0.61.2' || version == '>=0.61.2 <0.62.0',
           isTrue,
-          reason: 'shadcn_ui must stay >=0.60.0 <0.61.0; found $version',
+          reason: 'shadcn_ui must stay >=0.61.2 <0.62.0; found $version',
         );
         expect(
           RegExp(
