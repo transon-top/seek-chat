@@ -788,6 +788,16 @@ InlinePattern _citationPattern(List<Source> sources) => InlinePattern(
   },
 );
 
+/// ZH
+/// mermaid 0.7+ 默认采用 mermaid.js 12 的 redux-color / neo / ELK；
+/// 显式保留升级前的 mermaid.js 11 外观与 dagre 布局。
+///
+/// EN
+/// mermaid 0.7+ defaults to mermaid.js 12 redux-color / neo / ELK; keep the
+/// mermaid.js 11 appearance and dagre layout the app rendered before.
+const _mermaidAppearance = mermaid_core.MermaidAppearance.classic;
+const _mermaidLayout = mermaid_core.MermaidLayout.dagre;
+
 class _MermaidBlock extends StatefulWidget {
   const _MermaidBlock({required this.source});
 
@@ -835,8 +845,11 @@ class _MermaidBlockState extends State<_MermaidBlock> {
     if (_checkedSource == widget.source) return _parses;
     _checkedSource = widget.source;
     try {
-      mermaid_core.Mermaid(measurer: const FlutterTextMeasurer())
-          .render(widget.source);
+      mermaid_core.Mermaid(
+        measurer: const FlutterTextMeasurer(),
+        appearance: _mermaidAppearance,
+        layout: _mermaidLayout,
+      ).render(widget.source);
       _parses = true;
     } catch (_) {
       _parses = false;
@@ -882,6 +895,8 @@ class _MermaidBlockState extends State<_MermaidBlock> {
           child: MermaidView(
             source: widget.source,
             showControls: false,
+            appearance: _mermaidAppearance,
+            layout: _mermaidLayout,
             theme: dark
                 ? mermaid_core.MermaidTheme.darkTheme
                 : mermaid_core.MermaidTheme.defaultTheme,
