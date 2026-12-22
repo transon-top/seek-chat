@@ -113,7 +113,7 @@ Uint8List encodeHistoryZip(
   final images = <ArchiveFile>[];
 
   void addEntry(String name, List<int> bytes) {
-    final file = ArchiveFile(name, bytes.length, bytes)..compress = false;
+    final file = ArchiveFile.noCompress(name, bytes.length, bytes);
     archive.addFile(file);
   }
 
@@ -152,11 +152,11 @@ Uint8List encodeHistoryZip(
     archive.addFile(file);
   }
 
-  final bytes = ZipEncoder().encode(archive, level: 0);
-  if (bytes == null || bytes.length > historyArchiveLimitBytes) {
+  final bytes = ZipEncoder().encodeBytes(archive, level: 0);
+  if (bytes.length > historyArchiveLimitBytes) {
     historyFail(HistoryError.tooLarge);
   }
-  return Uint8List.fromList(bytes);
+  return bytes;
 }
 
 (Map<String, dynamic>, List<ArchiveFile>) _encodeSession(
@@ -304,9 +304,7 @@ String? _exportImagePath(
   final bytes = imageBytes[attachment.id];
   if (bytes == null) return null;
   final path = historyImagePath(sessionId, attachment.id, attachment.name);
-  images.add(
-    ArchiveFile(path, bytes.length, bytes)..compress = false,
-  );
+  images.add(ArchiveFile.noCompress(path, bytes.length, bytes));
   return path;
 }
 
@@ -554,7 +552,7 @@ DecodedHistory decodeHistoryZip(
       if (file.size > historyImageEntryLimitBytes) {
         historyFail(HistoryError.tooLarge);
       }
-      imageEntries[path] = Uint8List.fromList(file.content as List<int>);
+      imageEntries[path] = Uint8List.fromList(file.content);
       continue;
     }
     historyFail(HistoryError.incomplete);
@@ -597,7 +595,7 @@ DecodedHistory decodeHistoryZip(
 void _checkUncompressedSizes(Uint8List bytes) {
   final ZipDirectory directory;
   try {
-    directory = ZipDirectory.read(InputStream(bytes));
+    directory = ZipDirectory()..read(InputMemoryStream(bytes));
   } on Object {
     historyFail(HistoryError.unrecognized);
   }
@@ -611,7 +609,7 @@ void _checkUncompressedSizes(Uint8List bytes) {
     if ((header.generalPurposeBitFlag & 1) != 0) {
       historyFail(HistoryError.unrecognized);
     }
-    final size = header.uncompressedSize ?? 0;
+    final size = header.uncompressedSize;
     total += size;
     if (total > historyUncompressedLimitBytes) {
       historyFail(HistoryError.tooLarge);
@@ -737,7 +735,7 @@ Object? _readJson(ArchiveFile file, {bool jsonLimit = false}) {
     historyFail(HistoryError.tooLarge);
   }
   try {
-    return jsonDecode(utf8.decode(file.content as List<int>));
+    return jsonDecode(utf8.decode(file.content));
   } on FormatException {
     historyFail(HistoryError.invalidJson);
   }
