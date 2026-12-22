@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/custom_widgets/code_field.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mermaid_core/mermaid_core.dart' as core;
 import 'package:mermaid_flutter/mermaid_flutter.dart';
 import 'package:seek_chat/shared/markdown_theme.dart';
 import 'package:seek_chat/features/chat/markdown_view.dart';
@@ -262,6 +263,46 @@ graph TD
 ''');
 
     expect(find.byType(MermaidView), findsOneWidget);
+  });
+
+  testWidgets('paints a real mermaid scene with classic appearance and dagre', (
+    tester,
+  ) async {
+    await pumpMarkdown(tester, '''
+```mermaid
+flowchart LR
+  A[Start] --> B{Valid?}
+  B -->|yes| C[Render]
+```
+''');
+
+    expect(tester.takeException(), isNull);
+    final view = tester.widget<MermaidView>(find.byType(MermaidView));
+    expect(view.appearance, MermaidAppearance.classic);
+    expect(view.layout, MermaidLayout.dagre);
+    expect(view.theme, MermaidTheme.defaultTheme);
+    expect(find.byType(CodeField), findsNothing);
+
+    final painters = tester
+        .widgetList<CustomPaint>(
+          find.descendant(
+            of: find.byType(MermaidView),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .map((paint) => paint.painter)
+        .whereType<ScenePainter>()
+        .toList();
+    expect(painters, hasLength(1));
+    final scene = painters.single.scene;
+    expect(scene.nodes, isNotEmpty);
+    expect(scene.size.width, greaterThan(0));
+    expect(scene.size.height, greaterThan(0));
+    final svg = core.renderSceneToSvg(scene);
+    expect(svg, contains('Start'));
+    expect(svg, contains('Valid?'));
+    expect(svg, contains('Render'));
+    expect(svg, contains('yes'));
   });
 
   testWidgets('renders an unclosed mermaid fence as code', (tester) async {
